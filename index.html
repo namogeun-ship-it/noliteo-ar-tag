@@ -569,6 +569,7 @@
         this.seenCount = 0;
         this.seq = 0;
         this.myId = null;
+        this.lastEchoAt = 0;
         var self = this;
         this.mqtts = [
           new MqttTransport("wss://broker.emqx.io:8084/mqtt", "emqx"),
@@ -618,7 +619,8 @@
         this.seen[msg.id] = 1;
         this.seenCount += 1;
         if (this.seenCount > 600) { this.seen = {}; this.seenCount = 0; this.seen[msg.id] = 1; }
-        if (msg.from === this.myId) return;
+        /* 내가 보낸 메시지가 통로를 한 바퀴 돌아왔다 = 실제로 주고받기가 된다 */
+        if (msg.from === this.myId) { this.lastEchoAt = Date.now(); return; }
         this.onMessage(msg);
       };
       Bus.prototype.close = function () {
@@ -646,7 +648,14 @@
         notice: "",
         joining: false,          /* 게스트가 방을 찾는 중 */
         joinDeadline: 0,
-        hostLastSeen: 0,
+        joinFailed: false,       /* 게스트: 정해진 시간 안에 방장 답을 못 받음 */
+        joinCode: "",
+        joinTeam: "red",
+        joinTimer: null,
+        joinTries: 0,
+        hostLastSeen: 0,         /* 게스트: 방장 메시지를 마지막으로 받은 때 */
+        lastGuestMsgAt: 0,       /* 방장: 게스트 메시지를 마지막으로 받은 때 */
+        shownLink: "",
         /* 플레이 화면 로컬 상태 */
         offsetRight: 0,
         message: "",
@@ -848,6 +857,7 @@
         onStateChanged();
       }
       function hostHandleMessage(msg) {
+        if (msg.type !== "state") G.lastGuestMsgAt = Date.now();
         if (msg.type === "join") { hostHandleJoin(msg); return; }
         if (msg.type === "add-bot") { hostAddBot(); return; }
         if (msg.type === "shoot") {
@@ -895,6 +905,9 @@
       /* ---------- 게스트 로직 ---------- */
       function guestHandleMessage(msg) {
         if (msg.type === "state" && msg.room) {
+          /* 참가 중에는 나를 명단에 넣어 준 방장의 상태만 받는다.
+             (아무 방장의 상태나 먼저 붙잡으면, 같은 코드의 다른 방에 묶여 진짜 방장 답을 버리게 된다) */
+          if (G.joining && !(msg.players || []).some(function (p) { return p.id === G.myId; })) return;
           if (G.room && G.room.hostId && msg.room.hostId !== G.room.hostId) return; /* 먼저 붙은 방장만 따른다 */
           var first = !G.room;
           G.room = msg.room;
@@ -902,13 +915,10 @@
           G.events = msg.events || [];
           G.hostLastSeen = Date.now();
           if (G.joining) {
-            if (me()) {
-              G.joining = false;
-              G.notice = "";
-              renderRoom();
-            } else {
-              return;
-            }
+            G.joining = false;
+            G.joinFailed = false;
+            G.notice = "";
+            renderRoom();
           }
           if (first) {
             G.seenEventIds = {};
@@ -1069,23 +1079,60 @@
         resetLocalPlay();
         G.screen = "room";
         G.notice = "";
-        G.joinDeadline = Date.now() + 14000;
+        G.joinCode = code;
+        G.joinTeam = team;
         openBus(code);
+        /* startRoomTimers는 타이머를 전부 지우므로 먼저 부르고, 참가 요청 반복은 그 뒤에 건다.
+           (예전에는 순서가 반대여서 반복·시간 초과 타이머가 바로 지워졌다. 그래서 참가 요청이
+           통로가 열리기 전에 딱 한 번만 나가고, 그게 빠지면 '연결됨' 표시만 뜬 채 끝없이 기다렸다) */
+        startRoomTimers();
+        startJoinAttempts();
+        renderRoom();
+      }
+      /* 참가 요청을 1.6초마다 다시 보낸다. 14초 안에 방장 답이 없으면 '연결이 안 돼요'를 보여 준다 */
+      function startJoinAttempts() {
+        G.joinFailed = false;
+        G.joinTries = 0;
+        G.joinDeadline = Date.now() + 14000;
+        if (G.joinTimer) clearInterval(G.joinTimer);
         var sendJoin = function () {
-          if (!G.joining || !G.bus) return;
-          G.bus.send({ type: "join", player: { id: G.myId, name: G.myName, team: team } });
+          if (!G.joining || G.joinFailed || !G.bus) return;
+          /* ntfy는 하루 보낼 수 있는 수가 정해져 있어서, 세 번에 한 번만 ntfy로도 보낸다 */
+          var mqttOnly = G.joinTries % 3 !== 0;
+          G.joinTries += 1;
+          G.bus.send({ type: "join", player: { id: G.myId, name: G.myName, team: G.joinTeam } }, { mqttOnly: mqttOnly });
         };
         sendJoin();
-        every(1600, function () {
-          if (!G.joining) return;
+        G.joinTimer = every(1600, function () {
+          if (!G.joining || G.joinFailed) return;
           if (Date.now() > G.joinDeadline) {
-            leaveToHome("방을 찾지 못했어요. 코드가 맞는지, 방장 폰에서 방이 열려 있는지 확인해 주세요.");
+            G.joinFailed = true;
+            renderRoom();
             return;
           }
           sendJoin();
         });
-        startRoomTimers();
+      }
+      function retryJoin() {
+        if (!G.joining) return;
+        openBus(G.joinCode);   /* 통로를 새로 열고 처음부터 다시 찾는다 */
+        startJoinAttempts();
         renderRoom();
+      }
+      /* 연결 상태: 실제로 상대 메시지를 주고받았는지로 판단한다(통로 소켓이 열린 것만으로는 연결됨이 아니다).
+         ok 연결됨 · wait 찾는 중 · lost 끊김 · fail 참가 실패 */
+      var LINK_FRESH_MS = 9000;
+      function linkState() {
+        if (!G.bus) return "wait";
+        var now = Date.now();
+        if (G.isHost) {
+          /* 방장: 내가 보낸 메시지가 돌아오거나 참가자 메시지를 받았을 때만 연결됨 */
+          var last = Math.max(G.bus.lastEchoAt || 0, G.lastGuestMsgAt || 0);
+          if (now - last < LINK_FRESH_MS) return "ok";
+          return last ? "lost" : "wait";
+        }
+        if (G.joining) return G.joinFailed ? "fail" : "wait";
+        return now - (G.hostLastSeen || 0) < LINK_FRESH_MS ? "ok" : "lost";
       }
       function startRoomTimers() {
         clearTimers();
@@ -1105,8 +1152,13 @@
           every(4000, function () {
             if (G.bus && !G.joining) G.bus.send({ type: "ping", playerId: G.myId }, { mqttOnly: true });
           });
-          every(3000, function () { updateConnChip(); });
         }
+        /* 연결 상태가 바뀌면 표시를 고친다(대기실은 안내 문구도 있어서 다시 그린다) */
+        every(1500, function () {
+          if (linkState() === G.shownLink) return;
+          if (G.room && G.room.status === "lobby" && !G.joining) renderRoom();
+          else updateConnChip();
+        });
       }
       function leaveToHome(errorText) {
         stopCamera();
@@ -1124,6 +1176,10 @@
         G.players = [];
         G.events = [];
         G.joining = false;
+        G.joinFailed = false;
+        G.joinTimer = null;
+        G.hostLastSeen = 0;
+        G.lastGuestMsgAt = 0;
         G.isHost = false;
         resetLocalPlay();
         renderHome(errorText || "");
@@ -1521,8 +1577,13 @@
       }
 
       function connChipHtml() {
-        var cls = G.connected ? "on" : (G.everConnected ? "off" : "");
-        var label = G.connected ? "연결됨" : (G.everConnected ? "연결 끊김 · 다시 연결 중" : "연결 중…");
+        var st = linkState();
+        G.shownLink = st;
+        var cls = st === "ok" ? "on" : (st === "wait" ? "" : "off");
+        var label = st === "ok" ? "연결됨"
+          : st === "fail" ? "연결이 안 돼요"
+          : st === "lost" ? (G.isHost ? "연결 끊김 · 다시 연결 중" : "방장과 연결 끊김 · 다시 연결 중")
+          : (G.isHost ? "연결 중…" : "방장을 찾는 중…");
         return '<span class="chip" id="conn-chip"><span class="conn-dot ' + cls + '"></span>' + label + "</span>";
       }
       function updateConnChip() {
@@ -1581,11 +1642,15 @@
       function renderRoom() {
         if (G.screen !== "room") return;
         if (G.joining || !G.room) {
+          var failed = G.joinFailed;
           app.innerHTML =
             '<div class="center-screen">' +
-              '<p class="big">방을 찾는 중…</p>' +
-              '<p class="lede">방장 폰에서 방이 열려 있어야 해요. 코드가 맞는지 확인해 주세요.</p>' +
+              '<p class="big">' + (failed ? "연결이 안 돼요" : "방장을 찾는 중…") + "</p>" +
+              '<p class="lede">' + (failed
+                ? "방 코드 " + esc(G.joinCode) + " 방장과 연결되지 않았어요. 코드가 맞는지, 방장 폰에서 방이 열려 있는지 확인하고 다시 시도해 주세요."
+                : "방장 폰에서 방이 열려 있어야 해요. 코드가 맞는지 확인해 주세요.") + "</p>" +
               '<p style="margin-top:1rem">' + connChipHtml() + "</p>" +
+              (failed ? '<button type="button" class="btn btn-grass" style="max-width:16rem;margin:1rem auto 0" data-action="retry-join">🔄 다시 시도</button>' : "") +
               '<button type="button" class="btn btn-surface" style="max-width:16rem;margin:1rem auto 0" data-action="leave">취소하고 처음으로</button>' +
             "</div>";
           bindRoomActions();
@@ -1609,7 +1674,7 @@
           '<button type="button" class="chip leave" data-action="leave">나가기</button>' +
         "</div>";
         if (G.notice) html += '<p class="error" role="alert">' + esc(G.notice) + "</p>";
-        if (!G.connected && G.isHost) {
+        if (G.isHost && linkState() !== "ok") {
           html += '<p class="banner">아직 연결 중이에요. 봇이랑은 바로 시험할 수 있고, 연결되면 다른 폰이 코드로 참가할 수 있어요.</p>';
         }
 
@@ -1858,6 +1923,7 @@
       }
       function roomAction(action) {
         if (action === "leave") { leaveToHome(""); return; }
+        if (action === "retry-join") { retryJoin(); return; }
         if (action === "sound") { toggleSound(); return; }
         if (action === "sound-test") { soundTest(); return; }
         if (action === "start") { hostStart(); return; }

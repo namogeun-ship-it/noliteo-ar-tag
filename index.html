@@ -1,0 +1,1823 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>놀이터 AR 태그 웹게임</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e0f2fe;
+        --surface: #ffffff;
+        --text: #0b1e33;
+        --dim: #4b6a85;
+        --border: #bae6fd;
+        --accent: #0284c7;
+        --on-accent: #ffffff;
+        --grass: #22c55e;
+        --danger: #ef4444;
+        --sun: #facc15;
+        --font-display: "Jua", "Apple SD Gothic Neo", system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1e33;
+          --surface: #122c47;
+          --text: #f0f9ff;
+          --dim: #93b8d4;
+          --border: #1e4568;
+          --accent: #38bdf8;
+          --on-accent: #082f49;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input { font: inherit; }
+      button { min-height: 2.25rem; cursor: pointer; border: 0; color: inherit; background: none; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .wrap { max-width: 48rem; margin: 0 auto; padding: 1.25rem 1rem 7rem; }
+      .display { font-family: var(--font-display); font-weight: 400; }
+      h1.hero { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.25; margin: 0; font-weight: 400; }
+      .lede { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.6; color: var(--dim); }
+      .card { margin-top: 1.25rem; border-radius: 1.5rem; background: var(--surface); padding: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+      .card h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; margin: 0; }
+      label.field { display: block; font-size: 0.875rem; font-weight: 700; }
+      input.text {
+        margin-top: 0.25rem; width: 100%; border-radius: 0.75rem;
+        border: 2px solid var(--border); background: var(--bg); color: var(--text);
+        padding: 0.55rem 0.75rem; font-size: 1rem; min-height: 2.75rem;
+      }
+      .duel-box { margin-top: 1rem; border-radius: 1.5rem; border: 2px solid var(--grass); background: var(--bg); padding: 1rem; }
+      .duel-box h2 { font-size: 1.5rem; }
+      .duel-box p { margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.6; color: var(--dim); }
+      .btn {
+        display: block; width: 100%; border-radius: 1rem; padding: 1rem;
+        font-family: var(--font-display); font-size: 1.25rem; text-align: center;
+      }
+      .btn-grass { background: var(--grass); color: #fff; }
+      .btn-accent { background: var(--accent); color: var(--on-accent); }
+      .btn-surface { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); font-family: inherit; font-size: 1rem; font-weight: 700; padding: 0.8rem 1rem; }
+      .btn-big { font-size: 1.5rem; }
+      .mt { margin-top: 0.75rem; }
+      .row { display: flex; align-items: center; gap: 0.5rem; }
+      .pill-btn { border-radius: 999px; background: var(--surface); padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); min-height: 2.25rem; }
+      .hint { font-size: 0.75rem; color: var(--dim); }
+      .divider { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; font-size: 0.75rem; color: var(--dim); }
+      .divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: var(--border); }
+      .join-row { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+      .join-row input {
+        flex: 1; min-width: 0; text-align: center; font-family: var(--font-display);
+        font-size: 1.5rem; letter-spacing: 0.3em; margin-top: 0;
+      }
+      .join-row button { border-radius: 1rem; background: var(--accent); color: var(--on-accent); padding: 0 1.25rem; font-family: var(--font-display); font-size: 1.125rem; }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+      .mode-btn { border-radius: 1rem; padding: 0.75rem; text-align: left; background: var(--bg); }
+      .mode-btn .t { display: block; font-family: var(--font-display); font-size: 1.125rem; }
+      .mode-btn .s { font-size: 0.75rem; opacity: 0.8; }
+      .mode-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+      .team-btn { border-radius: 1rem; padding: 0.6rem; font-weight: 700; background: var(--bg); }
+      .team-btn.red[aria-pressed="true"] { background: #ef4444; color: #fff; }
+      .team-btn.blue[aria-pressed="true"] { background: #3b82f6; color: #fff; }
+      .error { margin-top: 0.75rem; border-radius: 0.75rem; background: #fef2f2; color: #dc2626; padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 700; }
+      @media (prefers-color-scheme: dark) { .error { background: #450a0a; color: #fca5a5; } }
+      .howto ol, .howto ul { margin: 0.5rem 0 0; padding-left: 1.25rem; font-size: 0.875rem; line-height: 1.7; }
+      .howto h2 + ol { margin-bottom: 0.25rem; }
+      .howto h2:not(:first-child) { margin-top: 1rem; }
+
+      /* Room header */
+      .room-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .chip { border-radius: 1rem; background: var(--surface); padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); min-height: 2.25rem; display: inline-flex; align-items: center; }
+      .chip.code { font-family: var(--font-display); font-size: 1.125rem; }
+      .chip .code-num { letter-spacing: 0.25em; color: var(--accent); margin-left: 0.35rem; }
+      .chip.leave { margin-left: auto; color: var(--danger); }
+      .conn-dot { width: 0.6rem; height: 0.6rem; border-radius: 999px; background: #f59e0b; margin-right: 0.4rem; flex: none; }
+      .conn-dot.on { background: var(--grass); }
+      .conn-dot.off { background: var(--danger); }
+
+      .big-code { margin-top: 1rem; border-radius: 1.5rem; background: var(--surface); padding: 1.25rem; text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+      .big-code .cap { font-size: 0.875rem; font-weight: 700; color: var(--dim); margin: 0; }
+      .big-code .num { font-family: var(--font-display); font-size: 3.75rem; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--accent); margin: 0.25rem 0; line-height: 1.1; }
+      .big-code ol { margin: 0.5rem auto 0; max-width: 20rem; text-align: left; font-size: 0.875rem; line-height: 1.7; padding-left: 1.25rem; }
+      .big-code .sub { margin-top: 0.5rem; font-size: 0.875rem; color: var(--dim); }
+      .banner { margin-top: 1rem; border-radius: 1.5rem; background: var(--surface); padding: 0.8rem 1rem; text-align: center; font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+
+      .circle { position: relative; margin: 1.25rem auto 0; width: min(100%, 320px); aspect-ratio: 1; }
+      .circle .ring { position: absolute; inset: 1.5rem; border-radius: 999px; border: 4px dashed var(--border); background: var(--surface); }
+      .circle .center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--dim); line-height: 1.5; }
+      .circle .seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+      .avatar { display: flex; align-items: center; justify-content: center; border-radius: 999px; color: #fff; font-family: var(--font-display); flex: none; }
+      .circle .avatar { width: 3rem; height: 3rem; font-size: 1.125rem; }
+      .circle .avatar.me { box-shadow: 0 0 0 4px var(--sun); }
+      .circle .seat-name { margin-top: 0.15rem; border-radius: 999px; background: var(--surface); padding: 0 0.5rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+      .seat-note { margin-top: 0.5rem; text-align: center; font-size: 0.875rem; color: var(--dim); }
+
+      .players { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+      .players li { display: flex; align-items: center; gap: 0.75rem; border-radius: 1rem; background: var(--surface); padding: 0.75rem 1rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+      .players .avatar { width: 2.5rem; height: 2.5rem; }
+      .players .who { flex: 1; min-width: 0; }
+      .players .who .name { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .players .who .sub { font-size: 0.75rem; color: var(--dim); }
+      .hp { width: 7rem; flex: none; }
+      .hp .bar { display: block; height: 0.75rem; border-radius: 999px; background: var(--border); overflow: hidden; }
+      .hp .fill { display: block; height: 100%; border-radius: 999px; transition: width 0.5s; }
+      .hp .hearts { display: block; margin-top: 0.15rem; text-align: right; font-size: 0.875rem; }
+
+      .stack { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+      .waiting-note { border-radius: 1rem; background: var(--surface); padding: 0.8rem 1rem; text-align: center; font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+
+      /* Play stage */
+      .finished { margin-bottom: 0.75rem; border-radius: 1.5rem; background: var(--sun); color: #713f12; padding: 1rem; text-align: center; animation: pop-in 0.35s ease-out; }
+      .finished .win { font-family: var(--font-display); font-size: 1.875rem; margin: 0; }
+      .finished .rematch { margin-top: 0.5rem; border-radius: 1rem; background: #713f12; color: #fff; padding: 1rem 1.5rem; font-family: var(--font-display); font-size: 1.5rem; }
+      .finished .to-lobby { display: block; margin: 0.5rem auto 0; border-radius: 999px; background: rgb(255 255 255 / 0.5); padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; color: #713f12; }
+      .finished p.note { margin: 0.25rem 0 0; font-size: 0.875rem; font-weight: 700; }
+
+      .stage {
+        position: relative; height: 58vh; min-height: 360px; overflow: hidden;
+        border-radius: 1.5rem; touch-action: none; user-select: none; -webkit-user-select: none;
+        background: linear-gradient(to bottom, #7dd3fc, #bae6fd 55%, #86efac);
+      }
+      @media (prefers-color-scheme: dark) {
+        .stage { background: linear-gradient(to bottom, #0c2a4d, #164e7e 55%, #14532d); }
+      }
+      .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .sim-sun { position: absolute; right: 1.5rem; top: 1.25rem; width: 3.5rem; height: 3.5rem; border-radius: 999px; background: var(--sun); }
+      .sim-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: rgb(74 222 128 / 0.7); }
+      @media (prefers-color-scheme: dark) { .sim-ground { background: rgb(22 101 52 / 0.7); } }
+      .sim-tag { position: absolute; left: 0.75rem; top: 0.75rem; border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 700; margin: 0; }
+      .enemy { position: absolute; top: 50%; width: 4rem; height: 4rem; }
+      .enemy .avatar { width: 4rem; height: 4rem; font-size: 1.5rem; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); animation: bob 1.6s ease-in-out infinite; }
+      .enemy.in-sight .avatar { box-shadow: 0 0 0 4px var(--danger); }
+      .enemy .tag { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 0.25rem; white-space: nowrap; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
+      .edge-tag { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
+      .edge-tag.right { right: 0.5rem; }
+      .edge-tag.left { left: 0.5rem; }
+      .crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 5rem; height: 5rem; pointer-events: none; }
+      .crosshair .ring { position: absolute; inset: 0; border-radius: 999px; border: 4px solid rgb(255 255 255 / 0.9); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+      .crosshair.locked .ring { border-color: var(--danger); }
+      .crosshair .dot { position: absolute; left: 50%; top: 50%; width: 0.625rem; height: 0.625rem; transform: translate(-50%, -50%); border-radius: 999px; background: var(--danger); }
+      .crosshair .tick { position: absolute; background: rgb(255 255 255 / 0.9); }
+      .crosshair .tick.t { left: 50%; top: -10px; width: 0.25rem; height: 1.25rem; transform: translateX(-50%); }
+      .crosshair .tick.b { left: 50%; bottom: -10px; width: 0.25rem; height: 1.25rem; transform: translateX(-50%); }
+      .crosshair .tick.l { left: -10px; top: 50%; width: 1.25rem; height: 0.25rem; transform: translateY(-50%); }
+      .crosshair .tick.r { right: -10px; top: 50%; width: 1.25rem; height: 0.25rem; transform: translateY(-50%); }
+      .fx-flash { position: absolute; inset: 0; pointer-events: none; animation: hit-flash 0.45s ease-out forwards; }
+      .fx-flash.red { background: #ef4444; }
+      .fx-beam { position: absolute; bottom: 0; left: 50%; width: 0.25rem; height: 50%; transform: translateX(-50%); background: linear-gradient(to top, transparent, #fde047, #fff); }
+      .fx-ring { position: absolute; left: 50%; top: 50%; width: 6rem; height: 6rem; transform: translate(-50%, -50%); border-radius: 999px; border: 4px solid #fde047; }
+      .fx-x { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: 3.75rem; color: var(--danger); pointer-events: none; animation: pop-in 0.3s ease-out; }
+      .gate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; background: rgb(0 0 0 / 0.55); padding: 0 1.5rem; text-align: center; color: #fff; }
+      .gate .title { font-family: var(--font-display); font-size: 1.875rem; line-height: 1.3; margin: 0; }
+      .gate .desc { font-size: 0.875rem; line-height: 1.6; opacity: 0.9; margin: 0; }
+      .gate .start { width: 100%; max-width: 20rem; border-radius: 1.5rem; background: var(--grass); color: #fff; padding: 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
+      .gate .sim { border-radius: 999px; background: rgb(255 255 255 / 0.15); color: #fff; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; }
+      .calib { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; background: rgb(0 0 0 / 0.55); padding: 1rem 1.5rem; text-align: center; color: #fff; }
+      .calib .title { font-family: var(--font-display); font-size: 1.5rem; margin: 0; }
+      .calib .desc { font-size: 0.875rem; opacity: 0.9; margin: 0; }
+      .calib .start { width: 100%; max-width: 20rem; border-radius: 1.5rem; background: var(--grass); color: #fff; padding: 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
+      .countdown { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.35); color: #fff; pointer-events: none; }
+      .countdown .num { font-family: var(--font-display); font-size: 6rem; line-height: 1; animation: pop-in 0.3s ease-out; }
+      .countdown .cap { font-size: 0.875rem; font-weight: 700; }
+      .stage .mute { position: absolute; right: 0.75rem; top: 0.75rem; z-index: 10; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 1rem; font-weight: 700; }
+      .stage .my-hp { position: absolute; left: 0.75rem; bottom: 0.75rem; border-radius: 1rem; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; }
+      .stage .my-hp .cap { font-size: 0.75rem; font-weight: 700; opacity: 0.8; }
+      .stage .my-hp .hearts { display: block; font-size: 1.25rem; line-height: 1.2; }
+      .stage .toast { position: absolute; bottom: 6rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
+
+      .fire-row { display: flex; align-items: stretch; gap: 0.5rem; margin-top: 0.75rem; }
+      .aim-btn { border-radius: 1rem; background: var(--surface); padding: 0 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+      .fire-btn { flex: 1; border-radius: 1.5rem; background: var(--danger); color: #fff; padding: 1.25rem 1rem; font-family: var(--font-display); font-size: 1.875rem; box-shadow: 0 4px 14px rgb(239 68 68 / 0.35); }
+      .play-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+      .play-tools button, .wide-tool { border-radius: 1rem; background: var(--surface); padding: 0.8rem 0.75rem; font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+      .wide-tool { width: 100%; margin-top: 0.5rem; color: var(--dim); font-size: 0.875rem; padding: 0.6rem 0.75rem; }
+      .stage-error { margin-top: 0.5rem; font-size: 0.875rem; font-weight: 700; color: var(--danger); }
+      .safety-note { margin-top: 0.5rem; text-align: center; font-size: 0.75rem; color: var(--dim); }
+      .events { margin-top: 1rem; border-radius: 1.5rem; background: var(--surface); padding: 1rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+      .events h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.125rem; margin: 0; }
+      .events ul { list-style: none; margin: 0.25rem 0 0; padding: 0; font-size: 0.875rem; line-height: 1.7; }
+      .center-screen { padding-top: 2.5rem; text-align: center; }
+      .center-screen .big { font-family: var(--font-display); font-size: 1.5rem; }
+      .hidden { display: none !important; }
+      @keyframes hit-flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+      @keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+      .fx-x { animation-name: pop-in-x; }
+      @keyframes pop-in-x { 0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } 60% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+      @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .fx-flash, .fx-x, .finished, .countdown .num, .enemy .avatar { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap" id="app"></main>
+    <script>
+      "use strict";
+      /* 놀이터 AR 태그 웹게임 (링크 공유판)
+         서버 없이 폰끼리 동기화한다. 방장이 판정을 맡는 호스트 방식이고,
+         메시지는 공개 MQTT 브로커 2곳과 ntfy 세 통로로 동시에 보내
+         어느 한 통로가 막혀도 게임이 이어지게 한다. 중복은 메시지 id로 거른다. */
+
+      /* ---------- 소리 (Web Audio 합성, 파일 없음) ---------- */
+      var Sound = (function () {
+        var ctx = null, master = null, noiseBuffer = null, muted = false;
+        function ensureCtx() {
+          if (ctx) return ctx;
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+            master = ctx.createGain();
+            master.gain.value = muted ? 0 : 0.9;
+            master.connect(ctx.destination);
+            var len = Math.floor(ctx.sampleRate * 0.5);
+            noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+            var data = noiseBuffer.getChannelData(0);
+            for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          } catch (e) { ctx = null; }
+          return ctx;
+        }
+        function ready() {
+          var ac = ensureCtx();
+          if (!ac || !master || muted) return null;
+          if (ac.state === "suspended") ac.resume().catch(function () {});
+          return { ac: ac, out: master };
+        }
+        function noiseBurst(ac, out, o) {
+          if (!noiseBuffer) return;
+          var src = ac.createBufferSource();
+          src.buffer = noiseBuffer; src.loop = true;
+          var filter = ac.createBiquadFilter();
+          filter.type = o.type || "lowpass";
+          filter.Q.value = o.q || 0.7;
+          filter.frequency.setValueAtTime(o.fromHz, o.at);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(40, o.toHz), o.at + o.dur);
+          var g = ac.createGain();
+          g.gain.setValueAtTime(o.gain, o.at);
+          g.gain.exponentialRampToValueAtTime(0.001, o.at + o.dur);
+          src.connect(filter); filter.connect(g); g.connect(out);
+          src.start(o.at); src.stop(o.at + o.dur + 0.02);
+        }
+        function tone(ac, out, o) {
+          var osc = ac.createOscillator();
+          osc.type = o.type || "sine";
+          osc.frequency.setValueAtTime(o.fromHz, o.at);
+          if (o.toHz) osc.frequency.exponentialRampToValueAtTime(Math.max(30, o.toHz), o.at + o.dur);
+          var g = ac.createGain();
+          g.gain.setValueAtTime(0.0001, o.at);
+          g.gain.exponentialRampToValueAtTime(o.gain, o.at + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, o.at + o.dur);
+          osc.connect(g); g.connect(out);
+          osc.start(o.at); osc.stop(o.at + o.dur + 0.02);
+        }
+        return {
+          isMuted: function () { return muted; },
+          setMuted: function (next) {
+            muted = next;
+            if (master && ctx) master.gain.setValueAtTime(next ? 0 : 0.9, ctx.currentTime);
+          },
+          unlock: function () {
+            ensureCtx();
+            if (ctx && ctx.state === "suspended") ctx.resume().catch(function () {});
+          },
+          shot: function (distant) {
+            var r = ready(); if (!r) return;
+            var t = r.ac.currentTime;
+            noiseBurst(r.ac, r.out, { at: t, dur: distant ? 0.16 : 0.2, gain: distant ? 0.32 : 0.75, fromHz: distant ? 1500 : 4200, toHz: 320 });
+            tone(r.ac, r.out, { at: t, dur: 0.18, gain: distant ? 0.25 : 0.55, fromHz: 170, toHz: 48 });
+            if (!distant) noiseBurst(r.ac, r.out, { at: t, dur: 0.035, gain: 0.18, fromHz: 6000, toHz: 3000, type: "highpass" });
+          },
+          whizz: function (delayMs) {
+            var r = ready(); if (!r) return;
+            noiseBurst(r.ac, r.out, { at: r.ac.currentTime + (delayMs || 0) / 1000, dur: 0.28, gain: 0.1, fromHz: 2600, toHz: 750, type: "bandpass", q: 6 });
+          },
+          hit: function () {
+            var r = ready(); if (!r) return;
+            var t = r.ac.currentTime;
+            tone(r.ac, r.out, { at: t, dur: 0.1, gain: 0.28, fromHz: 880, type: "triangle" });
+            tone(r.ac, r.out, { at: t + 0.08, dur: 0.16, gain: 0.28, fromHz: 1318, type: "triangle" });
+          },
+          hurt: function (delayMs) {
+            var r = ready(); if (!r) return;
+            var t = r.ac.currentTime + (delayMs || 0) / 1000;
+            tone(r.ac, r.out, { at: t, dur: 0.28, gain: 0.45, fromHz: 330, toHz: 110, type: "triangle" });
+            noiseBurst(r.ac, r.out, { at: t, dur: 0.16, gain: 0.22, fromHz: 900, toHz: 240 });
+          },
+          beep: function (final) {
+            var r = ready(); if (!r) return;
+            tone(r.ac, r.out, { at: r.ac.currentTime, dur: final ? 0.38 : 0.14, gain: 0.22, fromHz: final ? 990 : 660, type: "triangle" });
+          },
+          win: function () {
+            var r = ready(); if (!r) return;
+            var t = r.ac.currentTime;
+            [523, 659, 784, 1047].forEach(function (hz, i) {
+              tone(r.ac, r.out, { at: t + i * 0.13, dur: 0.24, gain: 0.26, fromHz: hz, type: "triangle" });
+            });
+          },
+          lose: function () {
+            var r = ready(); if (!r) return;
+            var t = r.ac.currentTime;
+            [392, 330, 262].forEach(function (hz, i) {
+              tone(r.ac, r.out, { at: t + i * 0.16, dur: 0.26, gain: 0.22, fromHz: hz, type: "triangle" });
+            });
+          }
+        };
+      })();
+
+      /* ---------- 공통 유틸 ---------- */
+      function $(sel, root) { return (root || document).querySelector(sel); }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function normDeg(d) {
+        var x = d % 360;
+        if (x > 180) x -= 360;
+        if (x < -180) x += 360;
+        return x;
+      }
+      function bearingDeg(from, to) {
+        var a = (from.angleDeg * Math.PI) / 180;
+        var b = (to.angleDeg * Math.PI) / 180;
+        return (Math.atan2(Math.sin(b) - Math.sin(a), Math.cos(b) - Math.cos(a)) * 180) / Math.PI;
+      }
+      function hearts(hp) {
+        if (hp <= 0) return "탈락";
+        var full = Math.ceil(hp / 25);
+        var s = "";
+        for (var i = 0; i < full; i++) s += "❤️";
+        for (var j = full; j < 4; j++) s += "🤍";
+        return s;
+      }
+      function randId() {
+        return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      }
+      var TEAM_COLOR = { red: "#ef4444", blue: "#3b82f6", none: "#f59e0b" };
+      var TEAM_LABEL = { red: "빨강 팀", blue: "파랑 팀", none: "" };
+      function modeLabel(mode) { return mode === "duel" ? "1대1" : mode === "solo" ? "개인전" : "팀전"; }
+      function maxPlayers(mode) { return mode === "duel" ? 2 : mode === "solo" ? 4 : 6; }
+
+      /* ---------- 동기화 통로: MQTT(공개 브로커 2곳) + ntfy ---------- */
+      function mqttTopic(code) { return "noliteo-ar-tag/v1/" + code; }
+      function ntfyTopic(code) { return "noliteo-ar-tag-v1-" + code; }
+
+      function MqttTransport(url, label) {
+        this.url = url; this.label = label;
+        this.ws = null; this.connected = false; this.topic = null;
+        this.onMessage = null; this.onStatus = null;
+        this.closed = false; this.retryMs = 1000; this.pingTimer = null; this.buffer = new Uint8Array(0);
+      }
+      MqttTransport.prototype.encLen = function (n) {
+        var o = [];
+        do { var b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; o.push(b); } while (n > 0);
+        return o;
+      };
+      MqttTransport.prototype.encStr = function (s) {
+        var b = new TextEncoder().encode(s);
+        return [b.length >> 8, b.length & 255].concat(Array.prototype.slice.call(b));
+      };
+      MqttTransport.prototype.packet = function (type, body) {
+        return new Uint8Array([type].concat(this.encLen(body.length), body));
+      };
+      MqttTransport.prototype.connect = function (topic) {
+        this.topic = topic; this.closed = false;
+        this.openSocket();
+      };
+      MqttTransport.prototype.openSocket = function () {
+        var self = this;
+        if (this.closed) return;
+        var ws;
+        try { ws = new WebSocket(this.url, "mqtt"); } catch (e) { this.scheduleRetry(); return; }
+        this.ws = ws;
+        ws.binaryType = "arraybuffer";
+        var opened = false;
+        var openTimer = setTimeout(function () { if (!opened) { try { ws.close(); } catch (e) {} } }, 9000);
+        ws.onopen = function () {
+          opened = true; clearTimeout(openTimer);
+          var vh = self.encStr("MQTT").concat([4, 0x02, 0, 30]);
+          var body = vh.concat(self.encStr("artag-" + randId()));
+          try { ws.send(self.packet(0x10, body)); } catch (e) {}
+        };
+        ws.onmessage = function (ev) { self.handleData(new Uint8Array(ev.data)); };
+        ws.onerror = function () { try { ws.close(); } catch (e) {} };
+        ws.onclose = function () {
+          clearTimeout(openTimer);
+          if (self.ws === ws) self.ws = null;
+          var was = self.connected;
+          self.connected = false;
+          if (self.pingTimer) { clearInterval(self.pingTimer); self.pingTimer = null; }
+          if (was && self.onStatus) self.onStatus();
+          self.scheduleRetry();
+        };
+      };
+      MqttTransport.prototype.scheduleRetry = function () {
+        var self = this;
+        if (this.closed) return;
+        var wait = this.retryMs;
+        this.retryMs = Math.min(this.retryMs * 1.7, 10000);
+        setTimeout(function () { self.openSocket(); }, wait);
+      };
+      MqttTransport.prototype.handleData = function (chunk) {
+        var buf = new Uint8Array(this.buffer.length + chunk.length);
+        buf.set(this.buffer); buf.set(chunk, this.buffer.length);
+        var i = 0;
+        while (i < buf.length) {
+          var type = buf[i];
+          var mul = 1, len = 0, j = i + 1, b;
+          var complete = false;
+          while (j < buf.length) {
+            b = buf[j++];
+            len += (b & 127) * mul; mul *= 128;
+            if (!(b & 128)) { complete = true; break; }
+          }
+          if (!complete || j + len > buf.length) break;
+          var body = buf.slice(j, j + len);
+          this.handlePacket(type, body);
+          i = j + len;
+        }
+        this.buffer = buf.slice(i);
+      };
+      MqttTransport.prototype.handlePacket = function (type, body) {
+        var kind = type >> 4;
+        if (kind === 2) { /* CONNACK */
+          if (body.length >= 2 && body[1] === 0) {
+            this.connected = true;
+            this.retryMs = 1000;
+            if (this.topic) this.subscribe(this.topic);
+            var self = this;
+            if (this.pingTimer) clearInterval(this.pingTimer);
+            this.pingTimer = setInterval(function () {
+              if (self.ws && self.ws.readyState === 1) {
+                try { self.ws.send(new Uint8Array([0xc0, 0x00])); } catch (e) {}
+              }
+            }, 22000);
+            if (this.onStatus) this.onStatus();
+          } else if (this.ws) { try { this.ws.close(); } catch (e) {} }
+        } else if (kind === 3) { /* PUBLISH */
+          if (body.length < 2) return;
+          var tl = (body[0] << 8) | body[1];
+          var qos = (type >> 1) & 3;
+          var off = 2 + tl + (qos > 0 ? 2 : 0);
+          if (off > body.length) return;
+          var payload = new TextDecoder().decode(body.slice(off));
+          if (this.onMessage) this.onMessage(payload);
+        }
+      };
+      MqttTransport.prototype.subscribe = function (topic) {
+        this.topic = topic;
+        if (this.connected && this.ws && this.ws.readyState === 1) {
+          var body = [0, 1].concat(this.encStr(topic), [0]);
+          try { this.ws.send(this.packet(0x82, body)); } catch (e) {}
+        }
+      };
+      MqttTransport.prototype.publish = function (topic, payload) {
+        if (!this.connected || !this.ws || this.ws.readyState !== 1) return false;
+        var body = this.encStr(topic).concat(Array.prototype.slice.call(new TextEncoder().encode(payload)));
+        try { this.ws.send(this.packet(0x30, body)); return true; } catch (e) { return false; }
+      };
+      MqttTransport.prototype.close = function () {
+        this.closed = true;
+        if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
+        if (this.ws) { try { this.ws.close(); } catch (e) {} this.ws = null; }
+        this.connected = false;
+      };
+
+      function NtfyTransport() {
+        this.label = "ntfy";
+        this.es = null; this.connected = false; this.topic = null;
+        this.onMessage = null; this.onStatus = null; this.closed = false;
+      }
+      NtfyTransport.prototype.connect = function (topic) {
+        this.topic = topic; this.closed = false;
+        this.open();
+      };
+      NtfyTransport.prototype.open = function () {
+        var self = this;
+        if (this.closed || !this.topic) return;
+        if (this.es) { try { this.es.close(); } catch (e) {} }
+        var es;
+        try { es = new EventSource("https://ntfy.sh/" + this.topic + "/sse"); }
+        catch (e) { return; }
+        this.es = es;
+        es.onopen = function () {
+          self.connected = true;
+          if (self.onStatus) self.onStatus();
+        };
+        es.onmessage = function (ev) {
+          try {
+            var env = JSON.parse(ev.data);
+            if (env && env.event === "message" && typeof env.message === "string" && self.onMessage) {
+              self.onMessage(env.message);
+            }
+          } catch (e) {}
+        };
+        es.onerror = function () {
+          if (self.connected) { self.connected = false; if (self.onStatus) self.onStatus(); }
+          /* EventSource가 알아서 재연결한다 */
+        };
+      };
+      NtfyTransport.prototype.subscribe = function (topic) {
+        if (topic !== this.topic) { this.topic = topic; this.open(); }
+      };
+      NtfyTransport.prototype.publish = function (topic, payload) {
+        if (payload.length > 3500) return false; /* ntfy 메시지 크기 제한 */
+        try {
+          fetch("https://ntfy.sh/" + topic, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: payload,
+            keepalive: true
+          }).catch(function () {});
+          return true;
+        } catch (e) { return false; }
+      };
+      NtfyTransport.prototype.close = function () {
+        this.closed = true;
+        if (this.es) { try { this.es.close(); } catch (e) {} this.es = null; }
+        this.connected = false;
+      };
+
+      /* 세 통로를 한데 묶은 버스. publish는 모든 통로로, 수신은 id로 중복 제거. */
+      function Bus(code, onMessage, onStatus) {
+        this.code = code;
+        this.onMessage = onMessage;
+        this.onStatus = onStatus;
+        this.seen = {};
+        this.seenCount = 0;
+        this.seq = 0;
+        this.myId = null;
+        var self = this;
+        this.mqtts = [
+          new MqttTransport("wss://broker.emqx.io:8084/mqtt", "emqx"),
+          new MqttTransport("wss://broker.hivemq.com:8884/mqtt", "hivemq")
+        ];
+        this.ntfy = new NtfyTransport();
+        this.all = this.mqtts.concat([this.ntfy]);
+        this.all.forEach(function (t) {
+          t.onMessage = function (payload) { self.receive(payload); };
+          t.onStatus = function () { if (self.onStatus) self.onStatus(self.anyConnected()); };
+        });
+      }
+      Bus.prototype.start = function (myId) {
+        this.myId = myId;
+        var self = this;
+        this.mqtts.forEach(function (t) { t.connect(mqttTopic(self.code)); });
+        this.ntfy.connect(ntfyTopic(this.code));
+      };
+      Bus.prototype.setCode = function (code) {
+        this.code = code;
+        var self = this;
+        this.mqtts.forEach(function (t) { t.subscribe(mqttTopic(self.code)); });
+        this.ntfy.subscribe(ntfyTopic(this.code));
+      };
+      Bus.prototype.anyConnected = function () {
+        return this.all.some(function (t) { return t.connected; });
+      };
+      Bus.prototype.mqttConnected = function () {
+        return this.mqtts.some(function (t) { return t.connected; });
+      };
+      Bus.prototype.send = function (msg, opts) {
+        opts = opts || {};
+        this.seq += 1;
+        msg.id = this.myId + ":" + this.seq;
+        msg.from = this.myId;
+        var payload = JSON.stringify(msg);
+        var self = this;
+        this.mqtts.forEach(function (t) { t.publish(mqttTopic(self.code), payload); });
+        if (!opts.mqttOnly) this.ntfy.publish(ntfyTopic(this.code), payload);
+        return msg.id;
+      };
+      Bus.prototype.receive = function (payload) {
+        var msg;
+        try { msg = JSON.parse(payload); } catch (e) { return; }
+        if (!msg || typeof msg.type !== "string" || !msg.id) return;
+        if (this.seen[msg.id]) return;
+        this.seen[msg.id] = 1;
+        this.seenCount += 1;
+        if (this.seenCount > 600) { this.seen = {}; this.seenCount = 0; this.seen[msg.id] = 1; }
+        if (msg.from === this.myId) return;
+        this.onMessage(msg);
+      };
+      Bus.prototype.close = function () {
+        this.all.forEach(function (t) { t.close(); });
+      };
+
+      /* ---------- 게임 상태 ---------- */
+      var DAMAGE = 25;
+      var COOLDOWN_MS = 700;
+
+      var app = document.getElementById("app");
+
+      var G = {
+        screen: "home",          /* home | room */
+        myId: randId(),
+        myName: "",
+        isHost: false,
+        bus: null,
+        connected: false,
+        everConnected: false,
+        /* 방 상태 (방장이 원본, 게스트는 받은 복사본) */
+        room: null,              /* {code, mode, status, winner, hostId} */
+        players: [],             /* {id,name,team,slot,angleDeg,hp,isBot,isHost,connected} */
+        events: [],              /* {id,text,actorId,kind,shotKey} */
+        notice: "",
+        joining: false,          /* 게스트가 방을 찾는 중 */
+        joinDeadline: 0,
+        hostLastSeen: 0,
+        /* 플레이 화면 로컬 상태 */
+        offsetRight: 0,
+        message: "",
+        cooldown: false,
+        arStage: "gate",         /* gate | calibrate | playing | sim */
+        arBusy: false,
+        cameraOn: false,
+        compassOn: false,
+        cameraError: "",
+        compassError: "",
+        countdown: null,
+        pendingShot: null,       /* {key, aimDeg, retries, timer} 게스트 사격 확인 대기 */
+        lastShotAt: {},          /* 방장 판정용 쿨다운 (playerId -> ts) */
+        processedShots: {},      /* 방장: 이미 처리한 사격 key */
+        botLastShot: {},
+        eventSeq: 0,
+        seenEventIds: {},
+        prevHp: null,
+        prevStatus: null,
+        timers: []
+      };
+
+      function me() {
+        for (var i = 0; i < G.players.length; i++) if (G.players[i].id === G.myId) return G.players[i];
+        return null;
+      }
+      function sortedPlayers() {
+        return G.players.slice().sort(function (a, b) { return a.slot - b.slot; });
+      }
+      function isEnemy(a, b) {
+        if (a.id === b.id) return false;
+        if (G.room && G.room.mode === "team") return a.team !== b.team;
+        return true;
+      }
+      function every(ms, fn) {
+        var t = setInterval(fn, ms);
+        G.timers.push(t);
+        return t;
+      }
+      function clearTimers() {
+        G.timers.forEach(function (t) { clearInterval(t); });
+        G.timers = [];
+      }
+
+      /* ---------- 방장 로직 ---------- */
+      function hostAddEvent(text, actorId, kind, shotKey) {
+        G.eventSeq += 1;
+        G.events.push({ id: G.eventSeq, text: text, actorId: actorId || null, kind: kind || "info", shotKey: shotKey || null });
+        if (G.events.length > 30) G.events = G.events.slice(-30);
+      }
+      function hostBroadcast(mqttOnly) {
+        if (!G.bus || !G.isHost) return;
+        G.bus.send({
+          type: "state",
+          room: G.room,
+          players: sortedPlayers(),
+          events: G.events.slice(-10),
+          ts: Date.now()
+        }, { mqttOnly: !!mqttOnly });
+      }
+      function hostCheckWin() {
+        var alive = G.players.filter(function (p) { return p.hp > 0; });
+        var winner = null;
+        if (G.room.mode !== "team") {
+          if (alive.length === 1) winner = alive[0].name;
+          else if (alive.length === 0 && G.players.length > 1) winner = "무승부";
+        } else {
+          var redAlive = alive.some(function (p) { return p.team === "red"; });
+          var blueAlive = alive.some(function (p) { return p.team === "blue"; });
+          if (redAlive && !blueAlive) winner = "빨강 팀";
+          else if (blueAlive && !redAlive) winner = "파랑 팀";
+          else if (!redAlive && !blueAlive) winner = "무승부";
+        }
+        if (winner && G.room.status === "playing") {
+          G.room.status = "finished";
+          G.room.winner = winner;
+          hostAddEvent("🏆 " + winner + " 승리!", null, "info");
+        }
+      }
+      function hostApplyDamage(shooter, target, shotKey) {
+        target.hp = Math.max(0, target.hp - DAMAGE);
+        hostAddEvent(
+          target.hp === 0
+            ? "💥 " + shooter.name + " → " + target.name + " 명중! " + target.name + " 탈락"
+            : "🎯 " + shooter.name + " → " + target.name + " 명중! (남은 하트 " + Math.ceil(target.hp / 25) + "개)",
+          shooter.id, "hit", shotKey
+        );
+        hostCheckWin();
+        return target.hp;
+      }
+      /* 사격 판정. 반환: {hit, target} 또는 null(무효) */
+      function hostShoot(shooterId, aimDeg, shotKey) {
+        if (!G.room || G.room.status !== "playing") return null;
+        var shooter = null;
+        G.players.forEach(function (p) { if (p.id === shooterId) shooter = p; });
+        if (!shooter || shooter.hp <= 0) return null;
+        if (shotKey && G.processedShots[shotKey]) return null;
+        var now = Date.now();
+        if (now - (G.lastShotAt[shooterId] || 0) < COOLDOWN_MS) return null;
+        G.lastShotAt[shooterId] = now;
+        if (shotKey) G.processedShots[shotKey] = 1;
+        var best = null, bestDiff = Infinity;
+        G.players.forEach(function (p) {
+          if (p.hp <= 0 || !isEnemy(shooter, p)) return;
+          var diff = Math.abs(normDeg(aimDeg - bearingDeg(shooter, p)));
+          if (diff < bestDiff) { bestDiff = diff; best = p; }
+        });
+        var tolerance = G.room.mode === "duel" ? 18 : 14;
+        if (best && bestDiff <= tolerance) {
+          var hp = hostApplyDamage(shooter, best, shotKey);
+          return { hit: true, target: best, hp: hp };
+        }
+        hostAddEvent("💨 " + shooter.name + "의 사격이 빗나갔어요", shooter.id, "miss", shotKey);
+        return { hit: false, target: null };
+      }
+      function hostBeginRound(eventText) {
+        var players = sortedPlayers();
+        var now = Date.now();
+        players.forEach(function (p, i) {
+          p.angleDeg = Math.round((i * 360) / players.length);
+          p.hp = 100;
+          G.lastShotAt[p.id] = now - COOLDOWN_MS;
+          G.botLastShot[p.id] = now;
+        });
+        G.room.status = "playing";
+        G.room.winner = null;
+        hostAddEvent(eventText, G.myId, "info");
+      }
+      function hostCanStart() {
+        if (G.players.length < 2) return "최소 2명이 필요해요. 친구를 부르거나 봇을 추가해 보세요.";
+        if (G.room.mode === "team") {
+          var hasRed = G.players.some(function (p) { return p.team === "red"; });
+          var hasBlue = G.players.some(function (p) { return p.team === "blue"; });
+          if (!hasRed || !hasBlue) return "양쪽 팀에 최소 1명씩 필요해요.";
+        }
+        return "";
+      }
+      function hostBotTick() {
+        if (!G.isHost || !G.room || G.room.status !== "playing") return;
+        var now = Date.now();
+        var changed = false;
+        sortedPlayers().forEach(function (bot) {
+          if (!bot.isBot || bot.hp <= 0) return;
+          if (!G.room || G.room.status !== "playing") return;
+          if (now - (G.botLastShot[bot.id] || 0) < 2600 + (bot.slot % 5) * 500) return;
+          G.botLastShot[bot.id] = now;
+          var targets = G.players.filter(function (p) { return p.hp > 0 && isEnemy(bot, p); });
+          if (!targets.length) return;
+          var target = targets[Math.floor(Math.random() * targets.length)];
+          if (Math.random() < 0.55) hostApplyDamage(bot, target, null);
+          else hostAddEvent("💨 " + bot.name + "의 사격이 빗나갔어요", bot.id, "miss");
+          changed = true;
+        });
+        if (changed) { hostBroadcast(false); onStateChanged(); }
+      }
+      function hostHandleJoin(msg) {
+        var p = msg.player;
+        if (!p || !p.id || !p.name) return;
+        var existing = null;
+        G.players.forEach(function (x) { if (x.id === p.id) existing = x; });
+        if (existing) {
+          existing.connected = true;
+          existing.lastSeen = Date.now();
+          hostBroadcast(false);
+          return;
+        }
+        if (G.room.status !== "lobby") {
+          G.bus.send({ type: "join-denied", playerId: p.id, reason: "이미 게임이 시작된 방이에요. 끝나면 다시 참가할 수 있어요." });
+          return;
+        }
+        if (G.players.length >= maxPlayers(G.room.mode)) {
+          G.bus.send({ type: "join-denied", playerId: p.id, reason: "방이 가득 찼어요." });
+          return;
+        }
+        var used = {};
+        G.players.forEach(function (x) { used[x.slot] = 1; });
+        var slot = 0;
+        while (used[slot]) slot++;
+        var team = "none";
+        if (G.room.mode === "team") team = (p.team === "red" || p.team === "blue") ? p.team : "blue";
+        G.players.push({
+          id: p.id, name: String(p.name).slice(0, 12), team: team, slot: slot,
+          angleDeg: 0, hp: 100, isBot: false, isHost: false, connected: true, lastSeen: Date.now()
+        });
+        hostAddEvent(String(p.name).slice(0, 12) + "님이 참가했어요", p.id, "info");
+        hostBroadcast(false);
+        onStateChanged();
+      }
+      function hostHandleMessage(msg) {
+        if (msg.type === "join") { hostHandleJoin(msg); return; }
+        if (msg.type === "add-bot") { hostAddBot(); return; }
+        if (msg.type === "shoot") {
+          var r = hostShoot(msg.playerId, msg.aimDeg, msg.shotKey);
+          if (r) { hostBroadcast(false); onStateChanged(); }
+          return;
+        }
+        if (msg.type === "ping") {
+          G.players.forEach(function (p) {
+            if (p.id === msg.playerId) { p.lastSeen = Date.now(); p.connected = true; }
+          });
+          return;
+        }
+        if (msg.type === "leave") {
+          var before = G.players.length;
+          var leaver = null;
+          G.players = G.players.filter(function (p) {
+            if (p.id === msg.playerId) { leaver = p; return false; }
+            return true;
+          });
+          if (leaver && G.players.length !== before) {
+            hostAddEvent(leaver.name + "님이 나갔어요", leaver.id, "info");
+            if (G.room.status === "playing") hostCheckWin();
+            hostBroadcast(false);
+            onStateChanged();
+          }
+          return;
+        }
+        if (msg.type === "state" && msg.room && msg.room.hostId !== G.myId) {
+          /* 같은 코드를 쓰는 다른 방이 있다. 아직 혼자면 코드가 작은 쪽이 양보해 새 코드로 옮긴다. */
+          if (G.players.length === 1 && G.room.status === "lobby" && String(msg.room.hostId) < String(G.myId)) {
+            var newCode = randomCode();
+            G.room.code = newCode;
+            G.bus.setCode(newCode);
+            G.notice = "같은 코드를 쓰는 방이 있어서 새 코드 " + newCode + "로 바꿨어요.";
+            hostBroadcast(false);
+            renderRoom();
+          }
+        }
+      }
+      function randomCode() {
+        return String(Math.floor(1000 + Math.random() * 9000));
+      }
+
+      /* ---------- 게스트 로직 ---------- */
+      function guestHandleMessage(msg) {
+        if (msg.type === "state" && msg.room) {
+          if (G.room && G.room.hostId && msg.room.hostId !== G.room.hostId) return; /* 먼저 붙은 방장만 따른다 */
+          var first = !G.room;
+          G.room = msg.room;
+          G.players = msg.players || [];
+          G.events = msg.events || [];
+          G.hostLastSeen = Date.now();
+          if (G.joining) {
+            if (me()) {
+              G.joining = false;
+              G.notice = "";
+              renderRoom();
+            } else {
+              return;
+            }
+          }
+          if (first) {
+            G.seenEventIds = {};
+            G.events.forEach(function (e) { G.seenEventIds[e.id] = 1; });
+            var m = me();
+            G.prevHp = m ? m.hp : null;
+            G.prevStatus = G.room.status;
+          }
+          onStateChanged();
+          return;
+        }
+        if (msg.type === "join-denied" && msg.playerId === G.myId && G.joining) {
+          leaveToHome(msg.reason || "참가할 수 없어요.");
+          return;
+        }
+        if (msg.type === "room-closed" && G.room && msg.hostId === G.room.hostId) {
+          leaveToHome("방장이 방을 닫았어요.");
+        }
+      }
+      function onBusMessage(msg) {
+        if (G.isHost) hostHandleMessage(msg);
+        else guestHandleMessage(msg);
+      }
+      function onBusStatus(connected) {
+        G.connected = connected;
+        if (connected) G.everConnected = true;
+        updateConnChip();
+      }
+
+      /* 상태가 바뀔 때: 소리·피격·승패·카운트다운 + 화면 갱신 */
+      function onStateChanged() {
+        var m = me();
+        /* 새 이벤트 소리 */
+        var fresh = G.events.filter(function (e) { return !G.seenEventIds[e.id]; })
+          .sort(function (a, b) { return a.id - b.id; });
+        fresh.forEach(function (e) { G.seenEventIds[e.id] = 1; });
+        fresh.forEach(function (e) {
+          if (e.actorId && e.actorId !== G.myId) {
+            if (e.kind === "miss") { Sound.shot(true); Sound.whizz(160); }
+            else if (e.kind === "hit") { Sound.shot(true); }
+          }
+          if (G.pendingShot && e.shotKey === G.pendingShot.key) {
+            var pending = G.pendingShot;
+            G.pendingShot = null;
+            clearTimeout(pending.timer);
+            if (e.kind === "hit") {
+              fxHit();
+              Sound.hit();
+              if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+              G.message = e.text.replace(/^[^ ]+ /, "");
+            } else {
+              Sound.whizz(120);
+              G.message = "빗나갔어요!";
+            }
+          }
+        });
+        /* 내 체력 감소 */
+        if (m && G.prevHp !== null && m.hp < G.prevHp) {
+          fxFlash();
+          G.message = m.hp === 0 ? "탈락했어요! 다음 판을 기다려요" : "맞았어요! 남은 하트 " + Math.ceil(m.hp / 25) + "개";
+          Sound.hurt(140);
+          if (navigator.vibrate) navigator.vibrate(200);
+        }
+        if (m) G.prevHp = m.hp;
+        /* 상태 전이 */
+        if (G.room && G.prevStatus !== null && G.prevStatus !== G.room.status) {
+          if (G.prevStatus === "playing" && G.room.status === "finished" && m) {
+            var iWon = G.room.mode === "team"
+              ? G.room.winner === TEAM_LABEL[m.team]
+              : G.room.winner === m.name;
+            if (iWon) Sound.win();
+            else if (G.room.winner && G.room.winner !== "무승부") Sound.lose();
+          }
+          if (G.prevStatus === "finished" && G.room.status === "playing") {
+            G.message = "";
+            startCountdown();
+          }
+        }
+        if (G.room) G.prevStatus = G.room.status;
+        if (G.screen === "room") renderRoom();
+      }
+      function startCountdown() {
+        G.countdown = 3;
+        Sound.beep(false);
+        var step = function () {
+          if (G.countdown === null) return;
+          G.countdown -= 1;
+          if (G.countdown === 0) {
+            Sound.beep(true);
+            G.message = "시작!";
+            renderRoom();
+            setTimeout(function () { G.countdown = null; renderRoom(); }, 600);
+            return;
+          }
+          Sound.beep(false);
+          renderRoom();
+          setTimeout(step, 800);
+        };
+        renderRoom();
+        setTimeout(step, 800);
+      }
+
+      /* ---------- 방 만들고 참가하기 ---------- */
+      function resetLocalPlay() {
+        G.offsetRight = 0;
+        G.message = "";
+        G.cooldown = false;
+        G.arStage = "gate";
+        G.cameraError = "";
+        G.compassError = "";
+        G.countdown = null;
+        G.pendingShot = null;
+        G.seenEventIds = {};
+        G.prevHp = null;
+        G.prevStatus = null;
+      }
+      function openBus(code) {
+        if (G.bus) G.bus.close();
+        G.connected = false;
+        G.everConnected = false;
+        G.bus = new Bus(code, onBusMessage, onBusStatus);
+        G.bus.start(G.myId);
+      }
+      function createRoom(mode, team) {
+        Sound.unlock();
+        G.isHost = true;
+        G.joining = false;
+        var code = randomCode();
+        G.room = { code: code, mode: mode, status: "lobby", winner: null, hostId: G.myId };
+        G.players = [{
+          id: G.myId, name: G.myName, team: mode === "team" ? team : "none", slot: 0,
+          angleDeg: 0, hp: 100, isBot: false, isHost: true, connected: true, lastSeen: Date.now()
+        }];
+        G.events = [];
+        G.eventSeq = 0;
+        G.lastShotAt = {};
+        G.processedShots = {};
+        G.botLastShot = {};
+        resetLocalPlay();
+        G.prevHp = 100;
+        G.prevStatus = "lobby";
+        hostAddEvent(G.myName + "님이 방을 만들었어요", G.myId, "info");
+        G.events.forEach(function (e) { G.seenEventIds[e.id] = 1; });
+        G.screen = "room";
+        G.notice = "";
+        openBus(code);
+        hostBroadcast(false);
+        startRoomTimers();
+        renderRoom();
+      }
+      function joinRoom(code, team) {
+        Sound.unlock();
+        G.isHost = false;
+        G.joining = true;
+        G.room = null;
+        G.players = [];
+        G.events = [];
+        resetLocalPlay();
+        G.screen = "room";
+        G.notice = "";
+        G.joinDeadline = Date.now() + 14000;
+        openBus(code);
+        var sendJoin = function () {
+          if (!G.joining || !G.bus) return;
+          G.bus.send({ type: "join", player: { id: G.myId, name: G.myName, team: team } });
+        };
+        sendJoin();
+        every(1600, function () {
+          if (!G.joining) return;
+          if (Date.now() > G.joinDeadline) {
+            leaveToHome("방을 찾지 못했어요. 코드가 맞는지, 방장 폰에서 방이 열려 있는지 확인해 주세요.");
+            return;
+          }
+          sendJoin();
+        });
+        startRoomTimers();
+        renderRoom();
+      }
+      function startRoomTimers() {
+        clearTimers();
+        if (G.isHost) {
+          every(2500, function () { hostBroadcast(true); });       /* 상태 하트비트 (MQTT만) */
+          every(700, hostBotTick);
+          every(4000, function () {                                  /* 게스트 연결 표시 갱신 */
+            var now = Date.now(), changed = false;
+            G.players.forEach(function (p) {
+              if (p.isBot || p.id === G.myId) return;
+              var alive = now - (p.lastSeen || 0) < 14000;
+              if (p.connected !== alive) { p.connected = alive; changed = true; }
+            });
+            if (changed) { hostBroadcast(false); renderRoom(); }
+          });
+        } else {
+          every(4000, function () {
+            if (G.bus && !G.joining) G.bus.send({ type: "ping", playerId: G.myId }, { mqttOnly: true });
+          });
+          every(3000, function () { updateConnChip(); });
+        }
+      }
+      function leaveToHome(errorText) {
+        stopCamera();
+        stopCompass();
+        clearTimers();
+        if (G.bus) {
+          if (G.isHost) G.bus.send({ type: "room-closed", hostId: G.myId });
+          else if (!G.joining) G.bus.send({ type: "leave", playerId: G.myId });
+          var bus = G.bus;
+          setTimeout(function () { bus.close(); }, 350);
+          G.bus = null;
+        }
+        G.screen = "home";
+        G.room = null;
+        G.players = [];
+        G.events = [];
+        G.joining = false;
+        G.isHost = false;
+        resetLocalPlay();
+        renderHome(errorText || "");
+      }
+      window.addEventListener("beforeunload", function () {
+        if (!G.bus) return;
+        if (G.isHost) G.bus.send({ type: "room-closed", hostId: G.myId });
+        else if (!G.joining) G.bus.send({ type: "leave", playerId: G.myId });
+      });
+
+      /* ---------- 방장 버튼 동작 ---------- */
+      function hostAddBot() {
+        if (!G.isHost || G.room.status !== "lobby") return;
+        if (G.players.length >= maxPlayers(G.room.mode)) { G.notice = "방이 가득 찼어요."; renderRoom(); return; }
+        var used = {};
+        G.players.forEach(function (p) { used[p.slot] = 1; });
+        var slot = 0;
+        while (used[slot]) slot++;
+        var botCount = G.players.filter(function (p) { return p.isBot; }).length;
+        var team = "none";
+        if (G.room.mode === "team") {
+          var reds = G.players.filter(function (p) { return p.team === "red"; }).length;
+          var blues = G.players.filter(function (p) { return p.team === "blue"; }).length;
+          team = reds <= blues ? "red" : "blue";
+        }
+        G.players.push({
+          id: "bot-" + randId(), name: "봇" + (botCount + 1), team: team, slot: slot,
+          angleDeg: 0, hp: 100, isBot: true, isHost: false, connected: true, lastSeen: Date.now()
+        });
+        hostAddEvent("봇" + (botCount + 1) + "이 참가했어요", G.myId, "info");
+        G.notice = "";
+        hostBroadcast(false);
+        onStateChanged();
+      }
+      function hostStart() {
+        var err = hostCanStart();
+        if (err) { G.notice = err; renderRoom(); return; }
+        Sound.unlock();
+        hostBeginRound(G.room.mode === "duel" ? "🚀 1대1 시작! 서로 마주 보고 서 주세요" : "🚀 게임 시작! 원의 가운데를 보고 서 주세요");
+        G.notice = "";
+        hostBroadcast(false);
+        onStateChanged();
+      }
+      function hostRematch() {
+        if (G.room.status !== "finished") return;
+        var err = hostCanStart();
+        if (err) { G.notice = err; renderRoom(); return; }
+        Sound.unlock();
+        hostBeginRound("🔁 새 판 시작! 마주 보고 준비해요");
+        G.notice = "";
+        hostBroadcast(false);
+        onStateChanged();
+      }
+      function hostResetToLobby() {
+        G.players.forEach(function (p) { p.hp = 100; });
+        G.room.status = "lobby";
+        G.room.winner = null;
+        hostAddEvent("다음 판 준비 중…", G.myId, "info");
+        G.notice = "";
+        hostBroadcast(false);
+        onStateChanged();
+      }
+
+      /* ---------- 사격 ---------- */
+      function aimDeg() {
+        var m = me();
+        if (!m) return 0;
+        return m.angleDeg + 180 - G.offsetRight;
+      }
+      function enemies() {
+        var m = me();
+        if (!m) return [];
+        return G.players.filter(function (p) { return p.hp > 0 && isEnemy(m, p); });
+      }
+      function fire() {
+        var m = me();
+        if (!m || !G.room || G.room.status !== "playing") return;
+        if (m.hp <= 0 || G.cooldown || G.countdown !== null) return;
+        Sound.unlock();
+        Sound.shot(false);
+        fxShot();
+        G.cooldown = true;
+        renderPlayControls();
+        setTimeout(function () { G.cooldown = false; renderPlayControls(); }, 750);
+        var aim = aimDeg();
+        if (G.isHost) {
+          var r = hostShoot(G.myId, aim, null);
+          if (r) {
+            if (r.hit) {
+              fxHit();
+              Sound.hit();
+              if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+              G.message = r.hp === 0 ? r.target.name + " 탈락!" : r.target.name + " 명중! 남은 하트 " + Math.ceil(r.hp / 25) + "개";
+            } else {
+              Sound.whizz(120);
+              G.message = "빗나갔어요!";
+              if (navigator.vibrate) navigator.vibrate(30);
+            }
+            hostBroadcast(false);
+            onStateChanged();
+          }
+        } else {
+          var key = G.myId + "-shot-" + Date.now() + "-" + Math.floor(Math.random() * 1e6);
+          var pending = { key: key, aimDeg: aim, retries: 0, timer: null };
+          G.pendingShot = pending;
+          var send = function () {
+            if (G.bus) G.bus.send({ type: "shoot", playerId: G.myId, aimDeg: aim, shotKey: key });
+          };
+          send();
+          var retry = function () {
+            if (G.pendingShot !== pending) return;
+            pending.retries += 1;
+            if (pending.retries > 2) {
+              G.pendingShot = null;
+              G.message = "연결이 느려요. 다시 쏴 보세요";
+              renderRoom();
+              return;
+            }
+            send();
+            pending.timer = setTimeout(retry, 1500);
+          };
+          pending.timer = setTimeout(retry, 1500);
+        }
+      }
+
+      /* ---------- AR: 카메라 + 방향 센서 ---------- */
+      var streamRef = null;
+      var headingRef = null;
+      var calibRef = null;
+      var compassHandler = null;
+      function startCamera() {
+        G.cameraError = "";
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          G.cameraError = "이 브라우저에서는 카메라를 켤 수 없어요. 아래 '카메라 없이 시험'으로 할 수 있어요.";
+          return Promise.resolve(false);
+        }
+        return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+          .then(function (stream) {
+            streamRef = stream;
+            G.cameraOn = true;
+            return true;
+          })
+          .catch(function () {
+            G.cameraError = "카메라를 켤 수 없어요. 브라우저에서 카메라 권한을 허용해 주세요. 허용이 어려우면 아래 '카메라 없이 시험'으로 할 수 있어요.";
+            return false;
+          });
+      }
+      function stopCamera() {
+        if (streamRef) {
+          streamRef.getTracks().forEach(function (t) { t.stop(); });
+          streamRef = null;
+        }
+        G.cameraOn = false;
+      }
+      function startCompass() {
+        G.compassError = "";
+        var doe = window.DeviceOrientationEvent;
+        var begin = function () {
+          calibRef = null;
+          headingRef = null;
+          if (!compassHandler) {
+            compassHandler = function (e) {
+              var heading = null;
+              if (typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
+              else if (e.alpha != null) heading = 360 - e.alpha;
+              if (heading == null) return;
+              headingRef = heading;
+              if (calibRef == null) calibRef = heading;
+              var target = normDeg(heading - calibRef);
+              G.offsetRight = normDeg(G.offsetRight + normDeg(target - G.offsetRight) * 0.35);
+              updateStageHud();
+            };
+          }
+          window.addEventListener("deviceorientation", compassHandler);
+          G.compassOn = true;
+          return true;
+        };
+        if (doe && typeof doe.requestPermission === "function") {
+          return doe.requestPermission().then(function (result) {
+            if (result !== "granted") {
+              G.compassError = "방향 센서 권한이 없어서 드래그로 조준해요.";
+              return false;
+            }
+            return begin();
+          }).catch(function () {
+            G.compassError = "이 기기에서는 방향 센서를 쓸 수 없어서 드래그로 조준해요.";
+            return false;
+          });
+        }
+        try { return Promise.resolve(begin()); }
+        catch (e) {
+          G.compassError = "이 기기에서는 방향 센서를 쓸 수 없어서 드래그로 조준해요.";
+          return Promise.resolve(false);
+        }
+      }
+      function stopCompass() {
+        if (compassHandler) window.removeEventListener("deviceorientation", compassHandler);
+        G.compassOn = false;
+      }
+      function startAr() {
+        Sound.unlock();
+        G.arBusy = true;
+        renderRoom();
+        startCamera().then(function (cam) {
+          return startCompass().then(function (compass) {
+            G.arBusy = false;
+            if (!cam && !compass) { renderRoom(); return; }
+            G.arStage = compass ? "calibrate" : "playing";
+            if (!compass) G.message = "화면을 좌우로 드래그해 조준해요";
+            renderRoom();
+          });
+        });
+      }
+      function finishCalibration() {
+        Sound.unlock();
+        if (headingRef != null) {
+          calibRef = headingRef;
+          G.offsetRight = 0;
+          G.message = "정면 맞추기 완료! 이제 몸을 돌려 조준해요";
+        } else {
+          G.message = "아직 방향을 읽는 중이에요. 잠시 후 다시 눌러 주세요";
+        }
+        Sound.beep(true);
+        G.arStage = "playing";
+        renderRoom();
+      }
+
+      /* ---------- 화면 그리기 ---------- */
+      var homeMode = "solo";
+      var homeTeam = "red";
+      var prefillCode = "";
+      try {
+        var qs = new URLSearchParams(window.location.search);
+        var c = (qs.get("code") || "").replace(/\D/g, "").slice(0, 4);
+        if (c.length === 4) prefillCode = c;
+      } catch (e) {}
+
+      function soundToggleHtml() {
+        var muted = Sound.isMuted();
+        return '<button type="button" class="chip" data-action="sound" aria-label="' + (muted ? "소리 켜기" : "소리 끄기") + '" aria-pressed="' + (!muted) + '">' +
+          (muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐") + "</button>";
+      }
+      function toggleSound() {
+        var next = !Sound.isMuted();
+        Sound.setMuted(next);
+        if (!next) { Sound.unlock(); Sound.beep(true); }
+        if (G.screen === "room") renderRoom(); else renderHome("");
+      }
+      function soundTest() {
+        Sound.unlock();
+        Sound.shot(false);
+        setTimeout(function () { Sound.hit(); }, 380);
+      }
+
+      function renderHome(errorText) {
+        G.screen = "home";
+        app.innerHTML =
+          '<h1 class="hero">표식 없이, 방향으로 맞히는<br>놀이터 AR 태그</h1>' +
+          '<p class="lede">링크를 열어 바로 노는 웹게임이에요. 원을 그리고 둘러서서 가운데를 보고 서요. ' +
+          "폰을 돌려 상대를 겨누고 쏘면, 그 방향에 있는 상대 한 명의 체력만 깎입니다. QR도 색깔 조끼도 필요 없어요.</p>" +
+
+          '<section class="card" aria-label="방 만들기와 참가">' +
+            '<label class="field" for="player-name">내 이름</label>' +
+            '<input class="text" id="player-name" maxlength="12" placeholder="예: 민준" autocomplete="off" value="' + esc(G.myName) + '">' +
+
+            '<div class="duel-box">' +
+              "<h2>👨‍👧 아이랑 1대1 시험</h2>" +
+              "<p>폰 2대로 서로 마주 보고 서서 바로 시작해요. 한쪽이 방을 만들면 4자리 코드가 나오고, " +
+              "다른 폰에서는 이 링크를 열어 이름 쓰고 그 코드만 넣으면 참가 끝이에요. 총소리도 나요!</p>" +
+              '<button type="button" class="btn btn-grass btn-big mt" data-action="create-duel">1대1 방 만들기</button>' +
+              '<div class="row mt">' +
+                '<button type="button" class="pill-btn" data-action="sound-test">🔊 총소리 들어보기</button>' +
+                '<span class="hint">안 들리면 무음 모드와 볼륨을 확인해 주세요</span>' +
+              "</div>" +
+            "</div>" +
+
+            '<div class="divider">다른 폰에서 참가하려면</div>' +
+            '<label class="field" for="room-code">방 코드 4자리</label>' +
+            '<div class="join-row">' +
+              '<input class="text" id="room-code" inputmode="numeric" maxlength="4" placeholder="예: 1234" autocomplete="off" value="' + esc(prefillCode) + '">' +
+              '<button type="button" data-action="join">참가</button>' +
+            "</div>" +
+
+            '<div class="divider">여럿이 하려면</div>' +
+            '<div class="grid2" role="group" aria-label="게임 방식">' +
+              '<button type="button" class="mode-btn" data-action="mode" data-mode="solo" aria-pressed="' + (homeMode === "solo") + '">' +
+                '<span class="t">개인전</span><span class="s">최대 4명 · 각자 체력</span></button>' +
+              '<button type="button" class="mode-btn" data-action="mode" data-mode="team" aria-pressed="' + (homeMode === "team") + '">' +
+                '<span class="t">팀전</span><span class="s">최대 6명 · 빨강 vs 파랑</span></button>' +
+            "</div>" +
+            '<div class="grid2 mt' + (homeMode === "team" ? "" : " hidden") + '" id="team-row" role="group" aria-label="내 팀">' +
+              '<button type="button" class="team-btn red" data-action="team" data-team="red" aria-pressed="' + (homeTeam === "red") + '">🔴 빨강 팀</button>' +
+              '<button type="button" class="team-btn blue" data-action="team" data-team="blue" aria-pressed="' + (homeTeam === "blue") + '">🔵 파랑 팀</button>' +
+            "</div>" +
+            '<button type="button" class="btn btn-accent mt" data-action="create-mode" id="create-mode-btn">' +
+              (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기</button>" +
+            (errorText ? '<p class="error" role="alert">' + esc(errorText) + "</p>" : "") +
+          "</section>" +
+
+          '<section class="card howto" aria-label="노는 방법과 안전 규칙">' +
+            "<h2>노는 방법</h2>" +
+            "<ol>" +
+              "<li><strong>1대1:</strong> 한쪽이 1대1 방을 만들고 코드를 알려주면, 다른 폰에서 이 링크를 열어 이름과 코드를 넣고 참가해요. 서로 마주 보고 3~5m 떨어져 서요.</li>" +
+              "<li><strong>여럿이:</strong> 모두 원을 그리고 둘러서서 원의 가운데를 보고 서요. 자리 순서가 화면 배치도와 같아야 해요.</li>" +
+              '<li>게임이 시작되면 "AR로 시작하기"를 눌러 카메라를 켜고, 정면을 맞춘 뒤 몸을 돌려 상대를 조준점에 넣고 쏘기! 총소리와 함께 상대 하트가 하나씩 줄어요.</li>' +
+              '<li>하트 4개가 다 없어지면 탈락해요. 끝나면 방장이 "바로 한 판 더"를 눌러 카메라를 끄지 않고 바로 다시 시작할 수 있어요.</li>' +
+            "</ol>" +
+            "<h2>안전 약속</h2>" +
+            "<ul>" +
+              "<li>뛰면서 화면 보지 않기. 제자리에서 돌며 조준하거나, 천천히만 움직여요.</li>" +
+              "<li>차도·계단·물가 근처에서는 하지 않아요. 놀이 범위를 먼저 정해요.</li>" +
+              "<li>어른이 곁에서 지켜봐요.</li>" +
+            "</ul>" +
+          "</section>";
+
+        var codeInput = $("#room-code");
+        codeInput.addEventListener("input", function () {
+          codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 4);
+        });
+        app.querySelectorAll("[data-action]").forEach(function (btn) {
+          btn.addEventListener("click", function () { homeAction(btn); });
+        });
+      }
+      function readName() {
+        var v = ($("#player-name").value || "").trim().slice(0, 12);
+        if (!v) {
+          renderHome("먼저 이름을 입력해 주세요.");
+          var input = $("#player-name");
+          if (input) input.focus();
+          return null;
+        }
+        G.myName = v;
+        return v;
+      }
+      function homeAction(btn) {
+        var action = btn.getAttribute("data-action");
+        if (action === "sound-test") { soundTest(); return; }
+        if (action === "mode") {
+          homeMode = btn.getAttribute("data-mode");
+          app.querySelectorAll('[data-action="mode"]').forEach(function (b) {
+            b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === homeMode));
+          });
+          $("#team-row").classList.toggle("hidden", homeMode !== "team");
+          $("#create-mode-btn").textContent = (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기";
+          return;
+        }
+        if (action === "team") {
+          homeTeam = btn.getAttribute("data-team");
+          app.querySelectorAll('[data-action="team"]').forEach(function (b) {
+            b.setAttribute("aria-pressed", String(b.getAttribute("data-team") === homeTeam));
+          });
+          return;
+        }
+        if (action === "create-duel") {
+          if (!readName()) return;
+          createRoom("duel", "none");
+          return;
+        }
+        if (action === "create-mode") {
+          if (!readName()) return;
+          createRoom(homeMode, homeTeam);
+          return;
+        }
+        if (action === "join") {
+          if (!readName()) return;
+          var code = ($("#room-code").value || "").replace(/\D/g, "");
+          if (code.length !== 4) { renderHome("방 코드는 숫자 4자리예요."); return; }
+          joinRoom(code, homeTeam);
+        }
+      }
+
+      function connChipHtml() {
+        var cls = G.connected ? "on" : (G.everConnected ? "off" : "");
+        var label = G.connected ? "연결됨" : (G.everConnected ? "연결 끊김 · 다시 연결 중" : "연결 중…");
+        return '<span class="chip" id="conn-chip"><span class="conn-dot ' + cls + '"></span>' + label + "</span>";
+      }
+      function updateConnChip() {
+        var chip = $("#conn-chip");
+        if (!chip) return;
+        var tmp = document.createElement("div");
+        tmp.innerHTML = connChipHtml();
+        chip.replaceWith(tmp.firstChild);
+      }
+      function avatarHtml(p, extraClass) {
+        return '<span class="avatar ' + (extraClass || "") + '" style="background-color:' + TEAM_COLOR[p.team] + '">' +
+          (p.isBot ? "🤖" : esc(p.name.slice(0, 1))) + "</span>";
+      }
+      function playerListHtml() {
+        var items = sortedPlayers().map(function (p) {
+          var sub = [];
+          if (TEAM_LABEL[p.team]) sub.push(TEAM_LABEL[p.team]);
+          if (!p.isBot && p.id !== G.myId && p.connected === false) sub.push("연결 끊김");
+          var fillColor = p.hp > 50 ? "var(--grass)" : p.hp > 25 ? "var(--sun)" : "var(--danger)";
+          return "<li>" + avatarHtml(p) +
+            '<span class="who"><span class="name">' + esc(p.name) + (p.id === G.myId ? " (나)" : "") + (p.isHost ? " 👑" : "") + "</span>" +
+            (sub.length ? '<span class="sub">' + esc(sub.join(" · ")) + "</span>" : "") + "</span>" +
+            '<span class="hp" aria-label="' + esc(p.name) + " 체력 " + p.hp + '">' +
+              '<span class="bar"><span class="fill" style="width:' + p.hp + "%;background-color:" + fillColor + '"></span></span>' +
+              '<span class="hearts" aria-hidden="true">' + hearts(p.hp) + "</span>" +
+            "</span></li>";
+        }).join("");
+        return '<ul class="players" aria-label="참가자">' + items + "</ul>";
+      }
+      function circleHtml() {
+        var players = sortedPlayers();
+        var n = Math.max(players.length, 1);
+        var duel = G.room.mode === "duel";
+        var seats = players.map(function (p, i) {
+          var angle = ((i * 360) / n - 90) * (Math.PI / 180);
+          var x = 50 + 42 * Math.cos(angle);
+          var y = 50 + 42 * Math.sin(angle);
+          return '<div class="seat" style="left:' + x + "%;top:" + y + '%">' +
+            avatarHtml(p, p.id === G.myId ? "me" : "") +
+            '<span class="seat-name">' + esc(p.name) + (p.id === G.myId ? " (나)" : "") + "</span></div>";
+        }).join("");
+        return '<div class="circle" aria-label="자리 배치도"><div class="ring"></div>' +
+          '<div class="center">' + (duel ? "서로 마주" : "가운데를") + "<br>봐요</div>" + seats + "</div>" +
+          '<p class="seat-note">' + (duel
+            ? "실제로도 서로 마주 보고 서 주세요. 상대가 정면이에요."
+            : "실제 자리도 이 배치도처럼 원을 그리고, 모두 가운데를 보고 서 주세요.") + "</p>";
+      }
+      function eventsHtml() {
+        if (!G.events.length) return "";
+        var items = G.events.slice(-12).reverse().map(function (e) {
+          return "<li>" + esc(e.text) + "</li>";
+        }).join("");
+        return '<section class="events" aria-label="게임 소식"><h2>게임 소식</h2><ul>' + items + "</ul></section>";
+      }
+
+      function renderRoom() {
+        if (G.screen !== "room") return;
+        if (G.joining || !G.room) {
+          app.innerHTML =
+            '<div class="center-screen">' +
+              '<p class="big">방을 찾는 중…</p>' +
+              '<p class="lede">방장 폰에서 방이 열려 있어야 해요. 코드가 맞는지 확인해 주세요.</p>' +
+              '<p style="margin-top:1rem">' + connChipHtml() + "</p>" +
+              '<button type="button" class="btn btn-surface" style="max-width:16rem;margin:1rem auto 0" data-action="leave">취소하고 처음으로</button>' +
+            "</div>";
+          bindRoomActions();
+          return;
+        }
+        var info = G.room;
+        var m = me();
+        var html = "";
+        html += '<div class="room-head">' +
+          '<span class="chip code">방 코드<span class="code-num">' + esc(info.code) + "</span></span>" +
+          '<span class="chip">' + modeLabel(info.mode) + " · " + G.players.length + "명</span>" +
+          connChipHtml() +
+          soundToggleHtml() +
+          '<button type="button" class="chip leave" data-action="leave">나가기</button>' +
+        "</div>";
+        if (G.notice) html += '<p class="error" role="alert">' + esc(G.notice) + "</p>";
+        if (!G.connected && G.isHost) {
+          html += '<p class="banner">아직 연결 중이에요. 봇이랑은 바로 시험할 수 있고, 연결되면 다른 폰이 코드로 참가할 수 있어요.</p>';
+        }
+
+        if (info.status === "lobby") {
+          if (info.mode === "duel" && G.players.length < 2) {
+            html += '<div class="big-code">' +
+              '<p class="cap">아이 폰에서 이 링크를 열고 아래 코드를 입력해 참가해 주세요</p>' +
+              '<p class="num">' + esc(info.code) + "</p>" +
+              "<ol><li>아이 폰에서 이 링크를 열어요</li><li>이름을 써요</li><li>위 코드를 넣고 \"참가\"를 눌러요</li></ol>" +
+              '<p class="sub">참가하면 여기에 바로 나타나요. 기다리는 동안 아래에서 총소리를 확인해 보세요.</p>' +
+            "</div>";
+          }
+          if (info.mode === "duel" && G.players.length >= 2) {
+            html += '<p class="banner">둘 다 모였어요! 서로 마주 보고 3~5m 떨어져 서 주세요.</p>';
+          }
+          html += circleHtml();
+          html += playerListHtml();
+          html += '<div class="stack">';
+          if (G.isHost) {
+            var canStart = G.players.length >= 2;
+            html += '<button type="button" class="btn btn-grass btn-big" data-action="start"' + (canStart ? "" : " disabled") + ">" +
+              (!canStart
+                ? (info.mode === "duel" ? "아이 참가를 기다리는 중…" : "친구를 기다리는 중…")
+                : (info.mode === "duel" ? "🚀 1대1 시작!" : "🚀 게임 시작!")) + "</button>";
+          } else {
+            html += '<p class="waiting-note">방장이 시작하면 게임이 열려요</p>';
+          }
+          var full = G.players.length >= maxPlayers(info.mode);
+          html += '<button type="button" class="btn btn-surface" data-action="add-bot"' + (full ? " disabled" : "") + ">" +
+            (info.mode === "duel" ? "🤖 봇이랑 먼저 1대1 시험하기" : "🤖 봇 추가 (혼자 시험하기)") + "</button>";
+          html += '<button type="button" class="btn btn-surface" data-action="sound-test">🔊 총소리 시험 (두 폰 다 확인해요)</button>';
+          html += "</div>";
+        } else {
+          html += playHtml(m);
+        }
+        html += eventsHtml();
+        app.innerHTML = html;
+        bindRoomActions();
+        afterStageRender();
+      }
+
+      function playHtml(m) {
+        var info = G.room;
+        var finished = info.status === "finished";
+        var duel = info.mode === "duel";
+        var html = '<div style="margin-top:1rem">';
+        if (finished) {
+          html += '<div class="finished"><p class="win">🏆 ' + esc(info.winner) + " 승리!</p>";
+          if (G.isHost) {
+            html += '<button type="button" class="rematch" data-action="rematch">🔁 바로 한 판 더!</button>' +
+              '<button type="button" class="to-lobby" data-action="to-lobby">대기실로 돌아가기</button>';
+          } else {
+            html += '<p class="note">방장이 "바로 한 판 더"를 누르면 카메라를 끄지 않고 다시 시작해요</p>';
+          }
+          html += "</div>";
+        }
+
+        html += '<div class="stage" id="stage" role="application" aria-label="조준 화면. 좌우로 드래그해 조준합니다">';
+        if (G.cameraOn) {
+          html += '<video id="cam" playsinline muted></video>';
+        } else {
+          html += '<div class="sim-sun" aria-hidden="true"></div><div class="sim-ground" aria-hidden="true"></div>' +
+            '<p class="sim-tag">시뮬레이션 화면 · 드래그로 조준</p>';
+        }
+        html += '<div id="markers"></div>';
+        html += '<div class="crosshair" id="crosshair" aria-hidden="true"><span class="ring"></span><span class="dot"></span>' +
+          '<span class="tick t"></span><span class="tick b"></span><span class="tick l"></span><span class="tick r"></span></div>';
+        html += '<div id="fx"></div>';
+
+        if (G.arStage === "gate" && !finished) {
+          html += '<div class="gate">' +
+            '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
+            '<p class="desc">실제 놀이터가 화면에 뜨고, 상대 이름표가 그 방향에 나타나요. 카메라와 방향 센서 권한을 허용해 주세요.</p>' +
+            '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">" +
+              (G.arBusy ? "켜는 중…" : "📷 AR로 시작하기") + "</button>" +
+            '<button type="button" class="sim" data-action="sim">카메라 없이 시험하기</button>' +
+          "</div>";
+        }
+        if (G.arStage === "calibrate" && !finished) {
+          html += '<div class="calib">' +
+            '<p class="title">' + (duel ? "상대를 정면으로 보고 서 주세요" : "원의 가운데를 보고 서 주세요") + "</p>" +
+            '<p class="desc">' + (duel
+              ? "상대를 화면 가운데에 두고 아래 버튼을 누르면, 그 방향이 기준이 돼요."
+              : "가운데를 정면으로 본 상태에서 아래 버튼을 누르면, 그 방향이 기준이 돼요.") + "</p>" +
+            '<button type="button" class="start" data-action="calibrate">🧭 지금이 정면이에요</button>' +
+          "</div>";
+        }
+        if (G.countdown !== null && G.countdown > 0) {
+          html += '<div class="countdown" aria-live="assertive"><span class="num">' + G.countdown + "</span>" +
+            '<span class="cap">' + (duel ? "상대를 보고 준비해요" : "준비해요") + "</span></div>";
+        }
+        var muted = Sound.isMuted();
+        html += '<button type="button" class="mute" data-action="sound" aria-label="' + (muted ? "소리 켜기" : "소리 끄기") +
+          '" aria-pressed="' + (!muted) + '">' + (muted ? "🔇" : "🔊") + "</button>";
+        html += '<div class="my-hp"><span class="cap">내 체력</span><span class="hearts" id="my-hearts">' +
+          (m ? hearts(m.hp) : "") + "</span></div>";
+        html += '<p class="toast' + (G.message ? "" : " hidden") + '" id="toast" role="status">' + esc(G.message) + "</p>";
+        html += "</div>"; /* stage */
+
+        html += '<div class="fire-row">' +
+          '<button type="button" class="aim-btn" data-action="aim-left" aria-label="왼쪽으로 조준">◀</button>' +
+          '<button type="button" class="fire-btn" id="fire-btn" data-action="fire"></button>' +
+          '<button type="button" class="aim-btn" data-action="aim-right" aria-label="오른쪽으로 조준">▶</button>' +
+        "</div>";
+
+        html += '<div class="play-tools">';
+        if (G.cameraOn) {
+          html += '<button type="button" data-action="camera-off">📷 카메라 끄기</button>';
+        } else {
+          html += '<button type="button" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">📷 AR 켜기</button>";
+        }
+        if (G.compassOn) {
+          html += '<button type="button" data-action="recalibrate">🧭 정면 다시 맞추기</button>';
+        } else {
+          html += '<button type="button" data-action="compass-on">🧭 몸 돌려 조준하기</button>';
+        }
+        html += "</div>";
+        if (G.compassOn) {
+          html += '<button type="button" class="wide-tool" data-action="compass-off">드래그 조준으로 바꾸기</button>';
+        }
+        if (G.cameraError) html += '<p class="stage-error" role="alert">' + esc(G.cameraError) + "</p>";
+        if (G.compassError) html += '<p class="stage-error" role="alert">' + esc(G.compassError) + "</p>";
+        html += '<p class="safety-note">뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>';
+        html += playerListHtml();
+        html += "</div>";
+        return html;
+      }
+
+      function renderPlayControls() {
+        var btn = $("#fire-btn");
+        if (!btn) return;
+        var m = me();
+        var finished = G.room && G.room.status === "finished";
+        btn.disabled = !m || finished || m.hp <= 0 || G.cooldown || G.countdown !== null;
+        btn.textContent = !m ? "🎯 쏘기!"
+          : m.hp <= 0 ? "탈락"
+          : G.countdown !== null ? "준비…"
+          : G.cooldown ? "재장전…"
+          : "🎯 쏘기!";
+      }
+      function updateStageHud() {
+        var markers = $("#markers");
+        if (!markers || !G.room) return;
+        var m = me();
+        if (!m) return;
+        var tolerance = G.room.mode === "duel" ? 18 : 14;
+        var aim = aimDeg();
+        var anyInSight = false;
+        var html = enemies().map(function (p) {
+          var relRight = normDeg(aim - bearingDeg(m, p));
+          if (Math.abs(relRight) > 58) {
+            var onRight = relRight > 0;
+            return '<div class="edge-tag ' + (onRight ? "right" : "left") + '" aria-hidden="true">' +
+              (onRight ? esc(p.name) + " ▶" : "◀ " + esc(p.name)) + "</div>";
+          }
+          var x = 50 + (relRight / 58) * 50;
+          var scale = 1 - Math.abs(relRight) / 160;
+          var inSight = Math.abs(relRight) <= tolerance;
+          if (inSight) anyInSight = true;
+          return '<div class="enemy' + (inSight ? " in-sight" : "") + '" style="left:' + x +
+            "%;transform:translate(-50%,-50%) scale(" + scale + ')">' +
+            avatarHtml(p) +
+            '<span class="tag">' + esc(p.name) + " " + hearts(p.hp) + "</span></div>";
+        }).join("");
+        markers.innerHTML = html;
+        var cross = $("#crosshair");
+        if (cross) cross.classList.toggle("locked", anyInSight && G.room.status !== "finished");
+        var toast = $("#toast");
+        if (toast) {
+          toast.textContent = G.message;
+          toast.classList.toggle("hidden", !G.message);
+        }
+        var myHearts = $("#my-hearts");
+        if (myHearts) myHearts.textContent = hearts(m.hp);
+        renderPlayControls();
+      }
+      function afterStageRender() {
+        var video = $("#cam");
+        if (video && streamRef) {
+          video.srcObject = streamRef;
+          var p = video.play();
+          if (p && p.catch) p.catch(function () {});
+        }
+        var stage = $("#stage");
+        if (stage) {
+          var drag = null;
+          stage.addEventListener("pointerdown", function (e) {
+            if (e.target.closest("button")) return;
+            drag = { x: e.clientX };
+            try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+          });
+          stage.addEventListener("pointermove", function (e) {
+            if (!drag || G.compassOn) return;
+            var dx = e.clientX - drag.x;
+            drag = { x: e.clientX };
+            G.offsetRight = normDeg(G.offsetRight + dx * 0.4);
+            updateStageHud();
+          });
+          var end = function () { drag = null; };
+          stage.addEventListener("pointerup", end);
+          stage.addEventListener("pointercancel", end);
+        }
+        updateStageHud();
+      }
+      function fxInsert(html, ms) {
+        requestAnimationFrame(function () {
+          var fx = $("#fx");
+          if (!fx) return;
+          var div = document.createElement("div");
+          div.innerHTML = html;
+          var node = div.firstChild;
+          fx.appendChild(node);
+          setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, ms || 500);
+        });
+      }
+      function fxShot() {
+        fxInsert('<div class="fx-flash"><span class="fx-beam"></span><span class="fx-ring"></span></div>', 450);
+      }
+      function fxHit() {
+        fxInsert('<div class="fx-x" aria-hidden="true">✕</div>', 500);
+      }
+      function fxFlash() {
+        fxInsert('<div class="fx-flash red" aria-hidden="true"></div>', 450);
+      }
+
+      function bindRoomActions() {
+        app.querySelectorAll("[data-action]").forEach(function (btn) {
+          btn.addEventListener("click", function () { roomAction(btn.getAttribute("data-action")); });
+        });
+      }
+      function roomAction(action) {
+        if (action === "leave") { leaveToHome(""); return; }
+        if (action === "sound") { toggleSound(); return; }
+        if (action === "sound-test") { soundTest(); return; }
+        if (action === "start") { hostStart(); return; }
+        if (action === "rematch") { hostRematch(); return; }
+        if (action === "to-lobby") { hostResetToLobby(); return; }
+        if (action === "add-bot") {
+          Sound.unlock();
+          if (G.isHost) hostAddBot();
+          else if (G.bus) G.bus.send({ type: "add-bot", playerId: G.myId });
+          return;
+        }
+        if (action === "fire") { fire(); return; }
+        if (action === "aim-left") { G.offsetRight = normDeg(G.offsetRight - 15); updateStageHud(); return; }
+        if (action === "aim-right") { G.offsetRight = normDeg(G.offsetRight + 15); updateStageHud(); return; }
+        if (action === "start-ar") { startAr(); return; }
+        if (action === "sim") { G.arStage = "sim"; renderRoom(); return; }
+        if (action === "calibrate") { finishCalibration(); return; }
+        if (action === "recalibrate") { G.arStage = "calibrate"; renderRoom(); return; }
+        if (action === "camera-off") { stopCamera(); renderRoom(); return; }
+        if (action === "compass-on") {
+          Sound.unlock();
+          startCompass().then(function (ok) {
+            if (ok) G.arStage = "calibrate";
+            renderRoom();
+          });
+          return;
+        }
+        if (action === "compass-off") { stopCompass(); renderRoom(); return; }
+      }
+
+      renderHome("");
+    </script>
+  </body>
+</html>

@@ -144,19 +144,22 @@
       .finished .to-lobby { display: block; margin: 0.5rem auto 0; border-radius: 999px; background: rgb(255 255 255 / 0.5); padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; color: #713f12; }
       .finished p.note { margin: 0.25rem 0 0; font-size: 0.875rem; font-weight: 700; }
 
+      /* 게임이 시작되면 조준 화면이 폰 화면 전체를 덮고, 바탕은 카메라 영상만 보인다 */
       .stage {
-        position: relative; height: 58vh; min-height: 360px; overflow: hidden;
-        border-radius: 1.5rem; touch-action: none; user-select: none; -webkit-user-select: none;
-        background: linear-gradient(to bottom, #7dd3fc, #bae6fd 55%, #86efac);
+        position: fixed; inset: 0; z-index: 40; overflow: hidden;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+        background: #000;
       }
+      /* 그림 바탕은 '카메라 없이 시험하기'에서만 쓴다 */
+      .stage.sim-bg { background: linear-gradient(to bottom, #7dd3fc, #bae6fd 55%, #86efac); }
       @media (prefers-color-scheme: dark) {
-        .stage { background: linear-gradient(to bottom, #0c2a4d, #164e7e 55%, #14532d); }
+        .stage.sim-bg { background: linear-gradient(to bottom, #0c2a4d, #164e7e 55%, #14532d); }
       }
       .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       .sim-sun { position: absolute; right: 1.5rem; top: 1.25rem; width: 3.5rem; height: 3.5rem; border-radius: 999px; background: var(--sun); }
       .sim-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: rgb(74 222 128 / 0.7); }
       @media (prefers-color-scheme: dark) { .sim-ground { background: rgb(22 101 52 / 0.7); } }
-      .sim-tag { position: absolute; left: 0.75rem; top: 0.75rem; border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 700; margin: 0; }
+      .sim-tag { position: absolute; right: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 3.6rem); border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 700; margin: 0; }
       .enemy { position: absolute; top: 50%; width: 4rem; height: 4rem; }
       .enemy .avatar { width: 4rem; height: 4rem; font-size: 1.5rem; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); animation: bob 1.6s ease-in-out infinite; }
       .enemy.in-sight .avatar { box-shadow: 0 0 0 4px var(--danger); }
@@ -182,19 +185,27 @@
       .gate .title { font-family: var(--font-display); font-size: 1.875rem; line-height: 1.3; margin: 0; }
       .gate .desc { font-size: 0.875rem; line-height: 1.6; opacity: 0.9; margin: 0; }
       .gate .start { width: 100%; max-width: 20rem; border-radius: 1.5rem; background: var(--grass); color: #fff; padding: 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
-      .gate .sim { border-radius: 999px; background: rgb(255 255 255 / 0.15); color: #fff; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; }
-      .calib { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; background: rgb(0 0 0 / 0.55); padding: 1rem 1.5rem; text-align: center; color: #fff; }
+      .gate .sim, .calib .sim { border-radius: 999px; background: rgb(255 255 255 / 0.15); color: #fff; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; }
+      .gate .err, .calib .err { margin: 0; font-size: 0.8125rem; font-weight: 700; color: #fca5a5; }
+      .calib { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; background: rgb(0 0 0 / 0.55); padding: 1rem 1.5rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); text-align: center; color: #fff; }
       .calib .title { font-family: var(--font-display); font-size: 1.5rem; margin: 0; }
       .calib .desc { font-size: 0.875rem; opacity: 0.9; margin: 0; }
+      .calib .note { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--sun); }
       .calib .start { width: 100%; max-width: 20rem; border-radius: 1.5rem; background: var(--grass); color: #fff; padding: 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
       .countdown { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.35); color: #fff; pointer-events: none; }
       .countdown .num { font-family: var(--font-display); font-size: 6rem; line-height: 1; animation: pop-in 0.3s ease-out; }
       .countdown .cap { font-size: 0.875rem; font-weight: 700; }
-      .stage .mute { position: absolute; right: 0.75rem; top: 0.75rem; z-index: 10; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 1rem; font-weight: 700; }
-      .stage .my-hp { position: absolute; left: 0.75rem; bottom: 0.75rem; border-radius: 1rem; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; }
+      .stage .mute { position: absolute; right: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); z-index: 10; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 1rem; font-weight: 700; }
+      /* 카메라 위에 남기는 조작: 나가기·정면 다시 맞추기(위), 내 체력(왼쪽 위), 쏘기(아래) */
+      .stage .top-bar { position: absolute; left: 0.75rem; right: 4.5rem; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); z-index: 10; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .stage .top-bar button { border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 700; }
+      .stage .top-bar .leave { color: #fca5a5; }
+      .stage .finished { position: absolute; left: 0.75rem; right: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 7.25rem); z-index: 12; margin: 0; }
+      .stage .fire-row { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem); z-index: 10; margin-top: 0; }
+      .stage .my-hp { position: absolute; left: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 3.6rem); z-index: 10; border-radius: 1rem; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; }
       .stage .my-hp .cap { font-size: 0.75rem; font-weight: 700; opacity: 0.8; }
       .stage .my-hp .hearts { display: block; font-size: 1.25rem; line-height: 1.2; }
-      .stage .toast { position: absolute; bottom: 6rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
+      .stage .toast { position: absolute; z-index: 10; bottom: calc(env(safe-area-inset-bottom, 0px) + 6.75rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
 
       .fire-row { display: flex; align-items: stretch; gap: 0.5rem; margin-top: 0.75rem; }
       .aim-btn { border-radius: 1rem; background: var(--surface); padding: 0 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
@@ -729,6 +740,8 @@
       /* 사격 판정. 반환: {hit, target} 또는 null(무효) */
       function hostShoot(shooterId, aimDeg, shotKey) {
         if (!G.room || G.room.status !== "playing") return null;
+        /* 조준 각도가 숫자가 아니면(깨진 메시지 등) 판정하지 않는다 */
+        if (typeof aimDeg !== "number" || !isFinite(aimDeg)) return null;
         var shooter = null;
         G.players.forEach(function (p) { if (p.id === shooterId) shooter = p; });
         if (!shooter || shooter.hp <= 0) return null;
@@ -776,13 +789,23 @@
       function hostBotTick() {
         if (!G.isHost || !G.room || G.room.status !== "playing") return;
         var now = Date.now();
+        if (!aimReady()) {
+          /* 방장 폰이 정면을 맞추기 전에는 봇도 쏘지 않는다. 맞춘 뒤부터 봇의 첫 사격 대기 시간을 센다 */
+          G.players.forEach(function (p) { if (p.isBot) G.botLastShot[p.id] = now; });
+          return;
+        }
         var changed = false;
+        /* 봇은 사람만 노린다(봇끼리 쏴서 봇이 저절로 탈락하지 않게).
+           살아 있는 사람이 하나도 없을 때만 봇끼리 쏴서 판이 끝나게 한다. */
+        var humanAlive = G.players.some(function (p) { return p.hp > 0 && !p.isBot; });
         sortedPlayers().forEach(function (bot) {
           if (!bot.isBot || bot.hp <= 0) return;
           if (!G.room || G.room.status !== "playing") return;
           if (now - (G.botLastShot[bot.id] || 0) < 2600 + (bot.slot % 5) * 500) return;
           G.botLastShot[bot.id] = now;
-          var targets = G.players.filter(function (p) { return p.hp > 0 && isEnemy(bot, p); });
+          var targets = G.players.filter(function (p) {
+            return p.hp > 0 && isEnemy(bot, p) && (!humanAlive || !p.isBot);
+          });
           if (!targets.length) return;
           var target = targets[Math.floor(Math.random() * targets.length)];
           if (Math.random() < 0.55) hostApplyDamage(bot, target, null);
@@ -1179,6 +1202,9 @@
         var m = me();
         if (!m || !G.room || G.room.status !== "playing") return;
         if (m.hp <= 0 || G.cooldown || G.countdown !== null) return;
+        /* 정면을 맞추기 전에는 조준 기준(offsetRight 0)이 마주 선 상대 자리와 겹쳐서,
+           아무 데나 쏴도 그 상대(1대1이면 봇1)가 맞는다. 맞추기 전에는 쏠 수 없다. */
+        if (!aimReady()) return;
         Sound.unlock();
         Sound.shot(false);
         fxShot();
@@ -1228,11 +1254,22 @@
 
       /* ---------- AR: 카메라 + 방향 센서 ---------- */
       var streamRef = null;
+      var camVideo = null;     /* 다시 그려도 깜빡이지 않게 한 video를 계속 옮겨 쓴다 */
       var headingRef = null;
       var calibRef = null;
       var compassHandler = null;
+      /* 정면 맞추기를 마쳤는지. '카메라 없이 시험하기'는 방향 센서를 안 쓰는 시험이라 예외로 둔다 */
+      function aimReady() {
+        return G.arStage === "playing" || G.arStage === "sim";
+      }
       function startCamera() {
         G.cameraError = "";
+        /* 이미 켜진 카메라가 있으면 그대로 쓴다(두 번 켜서 앞 카메라가 안 꺼지는 일 막기) */
+        if (streamRef && streamRef.getVideoTracks().some(function (t) { return t.readyState === "live"; })) {
+          G.cameraOn = true;
+          return Promise.resolve(true);
+        }
+        if (streamRef) stopCamera();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           G.cameraError = "이 브라우저에서는 카메라를 켤 수 없어요. 아래 '카메라 없이 시험'으로 할 수 있어요.";
           return Promise.resolve(false);
@@ -1253,11 +1290,20 @@
           streamRef.getTracks().forEach(function (t) { t.stop(); });
           streamRef = null;
         }
+        if (camVideo) {
+          camVideo.srcObject = null;
+          if (camVideo.parentNode) camVideo.parentNode.removeChild(camVideo);
+        }
         G.cameraOn = false;
       }
       function startCompass() {
         G.compassError = "";
         var doe = window.DeviceOrientationEvent;
+        var noSensor = "이 기기에서는 방향 센서를 쓸 수 없어서 정면을 맞출 수 없어요. '카메라 없이 시험하기'로 할 수 있어요.";
+        if (!doe) {
+          G.compassError = noSensor;
+          return Promise.resolve(false);
+        }
         var begin = function () {
           calibRef = null;
           headingRef = null;
@@ -1281,18 +1327,18 @@
         if (doe && typeof doe.requestPermission === "function") {
           return doe.requestPermission().then(function (result) {
             if (result !== "granted") {
-              G.compassError = "방향 센서 권한이 없어서 드래그로 조준해요.";
+              G.compassError = "방향 센서 권한이 없어서 정면을 맞출 수 없어요. 권한을 허용해야 시작할 수 있어요.";
               return false;
             }
             return begin();
           }).catch(function () {
-            G.compassError = "이 기기에서는 방향 센서를 쓸 수 없어서 드래그로 조준해요.";
+            G.compassError = noSensor;
             return false;
           });
         }
         try { return Promise.resolve(begin()); }
         catch (e) {
-          G.compassError = "이 기기에서는 방향 센서를 쓸 수 없어서 드래그로 조준해요.";
+          G.compassError = noSensor;
           return Promise.resolve(false);
         }
       }
@@ -1307,22 +1353,24 @@
         startCamera().then(function (cam) {
           return startCompass().then(function (compass) {
             G.arBusy = false;
-            if (!cam && !compass) { renderRoom(); return; }
-            G.arStage = compass ? "calibrate" : "playing";
-            if (!compass) G.message = "화면을 좌우로 드래그해 조준해요";
+            /* 정면을 맞춰야만 시작한다. 방향 센서를 못 쓰면 드래그로 넘어가지 않고 첫 화면에 남아 이유를 보여 준다 */
+            G.arStage = compass ? "calibrate" : "gate";
+            G.message = "";
             renderRoom();
           });
         });
       }
       function finishCalibration() {
         Sound.unlock();
-        if (headingRef != null) {
-          calibRef = headingRef;
-          G.offsetRight = 0;
-          G.message = "정면 맞추기 완료! 이제 몸을 돌려 조준해요";
-        } else {
-          G.message = "아직 방향을 읽는 중이에요. 잠시 후 다시 눌러 주세요";
+        if (!G.compassOn || headingRef == null) {
+          /* 방향을 아직 못 읽었으면 정면을 맞춘 것으로 치지 않고 이 단계에 남는다 */
+          G.message = "아직 방향을 읽는 중이에요. 폰을 살짝 움직인 뒤 다시 눌러 주세요";
+          renderRoom();
+          return;
         }
+        calibRef = headingRef;
+        G.offsetRight = 0;
+        G.message = "정면 맞추기 완료! 이제 몸을 돌려 조준해요";
         Sound.beep(true);
         G.arStage = "playing";
         renderRoom();
@@ -1545,6 +1593,13 @@
         }
         var info = G.room;
         var m = me();
+        if (info.status !== "lobby") {
+          /* 게임이 시작되면 방 정보·명단·게임 소식은 숨기고, 카메라 화면과 조작 단추만 보인다 */
+          app.innerHTML = playHtml(m);
+          bindRoomActions();
+          afterStageRender();
+          return;
+        }
         var html = "";
         html += '<div class="room-head">' +
           '<span class="chip code">방 코드<span class="code-num">' + esc(info.code) + "</span></span>" +
@@ -1587,8 +1642,6 @@
             (info.mode === "duel" ? "🤖 봇이랑 먼저 1대1 시험하기" : "🤖 봇 추가 (혼자 시험하기)") + "</button>";
           html += '<button type="button" class="btn btn-surface" data-action="sound-test">🔊 총소리 시험 (두 폰 다 확인해요)</button>';
           html += "</div>";
-        } else {
-          html += playHtml(m);
         }
         html += eventsHtml();
         app.innerHTML = html;
@@ -1600,22 +1653,15 @@
         var info = G.room;
         var finished = info.status === "finished";
         var duel = info.mode === "duel";
-        var html = '<div style="margin-top:1rem">';
-        if (finished) {
-          html += '<div class="finished"><p class="win">🏆 ' + esc(info.winner) + " 승리!</p>";
-          if (G.isHost) {
-            html += '<button type="button" class="rematch" data-action="rematch">🔁 바로 한 판 더!</button>' +
-              '<button type="button" class="to-lobby" data-action="to-lobby">대기실로 돌아가기</button>';
-          } else {
-            html += '<p class="note">방장이 "바로 한 판 더"를 누르면 카메라를 끄지 않고 다시 시작해요</p>';
-          }
-          html += "</div>";
-        }
+        var ready = aimReady();
+        /* 게임 화면 바탕은 카메라 영상만. 그림 바탕은 '카메라 없이 시험하기'일 때만 그린다 */
+        var simBg = G.arStage === "sim" && !G.cameraOn;
+        var errors = (G.cameraError ? '<p class="err" role="alert">' + esc(G.cameraError) + "</p>" : "") +
+          (G.compassError ? '<p class="err" role="alert">' + esc(G.compassError) + "</p>" : "");
 
-        html += '<div class="stage" id="stage" role="application" aria-label="조준 화면. 좌우로 드래그해 조준합니다">';
-        if (G.cameraOn) {
-          html += '<video id="cam" playsinline muted></video>';
-        } else {
+        var html = '<div class="stage' + (simBg ? " sim-bg" : "") + '" id="stage" role="application" aria-label="조준 화면. 좌우로 드래그해 조준합니다">';
+        /* 카메라 영상(video)은 afterStageRender에서 이 화면 맨 앞에 끼운다 */
+        if (simBg) {
           html += '<div class="sim-sun" aria-hidden="true"></div><div class="sim-ground" aria-hidden="true"></div>' +
             '<p class="sim-tag">시뮬레이션 화면 · 드래그로 조준</p>';
         }
@@ -1628,6 +1674,8 @@
           html += '<div class="gate">' +
             '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
             '<p class="desc">실제 놀이터가 화면에 뜨고, 상대 이름표가 그 방향에 나타나요. 카메라와 방향 센서 권한을 허용해 주세요.</p>' +
+            '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
+            errors +
             '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">" +
               (G.arBusy ? "켜는 중…" : "📷 AR로 시작하기") + "</button>" +
             '<button type="button" class="sim" data-action="sim">카메라 없이 시험하기</button>' +
@@ -1639,47 +1687,58 @@
             '<p class="desc">' + (duel
               ? "상대를 화면 가운데에 두고 아래 버튼을 누르면, 그 방향이 기준이 돼요."
               : "가운데를 정면으로 본 상태에서 아래 버튼을 누르면, 그 방향이 기준이 돼요.") + "</p>" +
+            '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong></p>' +
+            (G.message ? '<p class="note" role="status">' + esc(G.message) + "</p>" : "") +
+            errors +
             '<button type="button" class="start" data-action="calibrate">🧭 지금이 정면이에요</button>' +
+            '<button type="button" class="sim" data-action="sim">카메라 없이 시험하기</button>' +
           "</div>";
         }
         if (G.countdown !== null && G.countdown > 0) {
           html += '<div class="countdown" aria-live="assertive"><span class="num">' + G.countdown + "</span>" +
             '<span class="cap">' + (duel ? "상대를 보고 준비해요" : "준비해요") + "</span></div>";
         }
+
+        /* 카메라 위에 남기는 조작: 나가기, 정면 다시 맞추기(또는 시험 중 AR 켜기), 소리, 내 체력 */
+        html += '<div class="top-bar">' +
+          '<button type="button" class="leave" data-action="leave">나가기</button>';
+        if (G.compassOn && G.arStage === "playing") {
+          html += '<button type="button" data-action="recalibrate">🧭 정면 다시 맞추기</button>';
+        } else if (!G.cameraOn && ready) {
+          html += '<button type="button" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">📷 AR 켜기</button>";
+        }
+        html += "</div>";
         var muted = Sound.isMuted();
         html += '<button type="button" class="mute" data-action="sound" aria-label="' + (muted ? "소리 켜기" : "소리 끄기") +
           '" aria-pressed="' + (!muted) + '">' + (muted ? "🔇" : "🔊") + "</button>";
         html += '<div class="my-hp"><span class="cap">내 체력</span><span class="hearts" id="my-hearts">' +
           (m ? hearts(m.hp) : "") + "</span></div>";
-        html += '<p class="toast' + (G.message ? "" : " hidden") + '" id="toast" role="status">' + esc(G.message) + "</p>";
+
+        if (finished) {
+          html += '<div class="finished"><p class="win">🏆 ' + esc(info.winner) + " 승리!</p>";
+          if (G.isHost) {
+            html += '<button type="button" class="rematch" data-action="rematch">🔁 바로 한 판 더!</button>' +
+              '<button type="button" class="to-lobby" data-action="to-lobby">대기실로 돌아가기</button>';
+            if (G.notice) html += '<p class="note" role="alert">' + esc(G.notice) + "</p>";
+          } else {
+            html += '<p class="note">방장이 "바로 한 판 더"를 누르면 카메라를 끄지 않고 다시 시작해요</p>';
+          }
+          html += "</div>";
+        }
+
+        /* 정면 맞추기 단계에서는 알림을 안내판 안에 보여 주므로 따로 띄우지 않는다 */
+        if (G.arStage !== "calibrate" || finished) {
+          html += '<p class="toast' + (G.message ? "" : " hidden") + '" id="toast" role="status">' + esc(G.message) + "</p>";
+        }
+        /* 쏘기 단추는 정면을 맞춘 뒤에만 보인다 */
+        if (ready) {
+          html += '<div class="fire-row">' +
+            '<button type="button" class="aim-btn" data-action="aim-left" aria-label="왼쪽으로 조준">◀</button>' +
+            '<button type="button" class="fire-btn" id="fire-btn" data-action="fire"></button>' +
+            '<button type="button" class="aim-btn" data-action="aim-right" aria-label="오른쪽으로 조준">▶</button>' +
+          "</div>";
+        }
         html += "</div>"; /* stage */
-
-        html += '<div class="fire-row">' +
-          '<button type="button" class="aim-btn" data-action="aim-left" aria-label="왼쪽으로 조준">◀</button>' +
-          '<button type="button" class="fire-btn" id="fire-btn" data-action="fire"></button>' +
-          '<button type="button" class="aim-btn" data-action="aim-right" aria-label="오른쪽으로 조준">▶</button>' +
-        "</div>";
-
-        html += '<div class="play-tools">';
-        if (G.cameraOn) {
-          html += '<button type="button" data-action="camera-off">📷 카메라 끄기</button>';
-        } else {
-          html += '<button type="button" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">📷 AR 켜기</button>";
-        }
-        if (G.compassOn) {
-          html += '<button type="button" data-action="recalibrate">🧭 정면 다시 맞추기</button>';
-        } else {
-          html += '<button type="button" data-action="compass-on">🧭 몸 돌려 조준하기</button>';
-        }
-        html += "</div>";
-        if (G.compassOn) {
-          html += '<button type="button" class="wide-tool" data-action="compass-off">드래그 조준으로 바꾸기</button>';
-        }
-        if (G.cameraError) html += '<p class="stage-error" role="alert">' + esc(G.cameraError) + "</p>";
-        if (G.compassError) html += '<p class="stage-error" role="alert">' + esc(G.compassError) + "</p>";
-        html += '<p class="safety-note">뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>';
-        html += playerListHtml();
-        html += "</div>";
         return html;
       }
 
@@ -1688,9 +1747,10 @@
         if (!btn) return;
         var m = me();
         var finished = G.room && G.room.status === "finished";
-        btn.disabled = !m || finished || m.hp <= 0 || G.cooldown || G.countdown !== null;
+        btn.disabled = !m || finished || m.hp <= 0 || G.cooldown || G.countdown !== null || !aimReady();
         btn.textContent = !m ? "🎯 쏘기!"
           : m.hp <= 0 ? "탈락"
+          : !aimReady() ? "🧭 정면부터 맞춰요"
           : G.countdown !== null ? "준비…"
           : G.cooldown ? "재장전…"
           : "🎯 쏘기!";
@@ -1732,13 +1792,24 @@
         renderPlayControls();
       }
       function afterStageRender() {
-        var video = $("#cam");
-        if (video && streamRef) {
-          video.srcObject = streamRef;
-          var p = video.play();
-          if (p && p.catch) p.catch(function () {});
-        }
         var stage = $("#stage");
+        if (stage && G.cameraOn && streamRef) {
+          /* 화면을 다시 그릴 때마다 video를 새로 만들면 바탕이 깜빡이므로, 같은 video를 새 화면 맨 앞으로 옮긴다 */
+          if (!camVideo) {
+            camVideo = document.createElement("video");
+            camVideo.id = "cam";
+            camVideo.setAttribute("playsinline", "");
+            camVideo.setAttribute("muted", "");
+            camVideo.setAttribute("aria-hidden", "true");
+            camVideo.muted = true;
+          }
+          if (camVideo.srcObject !== streamRef) camVideo.srcObject = streamRef;
+          stage.insertBefore(camVideo, stage.firstChild);
+          if (camVideo.paused) {
+            var p = camVideo.play();
+            if (p && p.catch) p.catch(function () {});
+          }
+        }
         if (stage) {
           var drag = null;
           stage.addEventListener("pointerdown", function (e) {
@@ -1802,14 +1873,22 @@
         if (action === "aim-left") { G.offsetRight = normDeg(G.offsetRight - 15); updateStageHud(); return; }
         if (action === "aim-right") { G.offsetRight = normDeg(G.offsetRight + 15); updateStageHud(); return; }
         if (action === "start-ar") { startAr(); return; }
-        if (action === "sim") { G.arStage = "sim"; renderRoom(); return; }
+        if (action === "sim") {
+          /* 시험 모드는 이름 그대로 카메라·방향 센서 없이 드래그로 조준한다(정면 맞추기 예외) */
+          stopCamera();
+          stopCompass();
+          G.arStage = "sim";
+          G.message = "";
+          renderRoom();
+          return;
+        }
         if (action === "calibrate") { finishCalibration(); return; }
-        if (action === "recalibrate") { G.arStage = "calibrate"; renderRoom(); return; }
+        if (action === "recalibrate") { G.arStage = "calibrate"; G.message = ""; renderRoom(); return; }
         if (action === "camera-off") { stopCamera(); renderRoom(); return; }
         if (action === "compass-on") {
           Sound.unlock();
           startCompass().then(function (ok) {
-            if (ok) G.arStage = "calibrate";
+            if (ok) { G.arStage = "calibrate"; G.message = ""; }
             renderRoom();
           });
           return;

@@ -31,6 +31,18 @@ function size(w, h) {
   if (!canvas) { canvas = new OffscreenCanvas(w, h); ctx = canvas.getContext("2d", { willReadFrequently: true }); }
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
+/* 폰 화면이 세로로 잠긴 채 가로로 들면 영상이 옆으로 누워 온다. 분석하기 전에 바로 세운다 */
+let up = null, upCtx = null;
+function upright(bitmap, turn) {
+  if (!turn) return bitmap;
+  const w = bitmap.height, h = bitmap.width;
+  if (!up) { up = new OffscreenCanvas(w, h); upCtx = up.getContext("2d"); }
+  if (up.width !== w || up.height !== h) { up.width = w; up.height = h; }
+  upCtx.setTransform(1, 0, 0, 1, 0, 0);
+  upCtx.translate(w / 2, h / 2); upCtx.rotate(turn * Math.PI / 180);
+  upCtx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+  return up;
+}
 async function runDepth(bitmap) {
   const tall = bitmap.height >= bitmap.width, w = tall ? 196 : 252, h = tall ? 252 : 196, n = w * h;
   size(w, h);
@@ -128,9 +140,9 @@ self.onmessage = async function (ev) {
     return;
   }
   if (m.type === "frame") {
-    const t = performance.now(), out = { type: "result", id: m.id, depth: null, persons: null };
-    try { if (depth && m.depth) out.depth = await runDepth(m.bitmap); } catch (e) { out.error = String(e && e.message || e); }
-    try { if (person && m.person) out.persons = runPerson(m.bitmap); } catch (e) { out.error = String(e && e.message || e); }
+    const t = performance.now(), pic = upright(m.bitmap, m.turn), out = { type: "result", id: m.id, depth: null, persons: null };
+    try { if (depth && m.depth) out.depth = await runDepth(pic); } catch (e) { out.error = String(e && e.message || e); }
+    try { if (person && m.person) out.persons = runPerson(pic); } catch (e) { out.error = String(e && e.message || e); }
     if (m.bitmap.close) m.bitmap.close();
     out.ms = Math.round(performance.now() - t);
     self.postMessage(out, out.depth ? [out.depth.data.buffer] : []);

@@ -42,7 +42,7 @@
         background: var(--bg);
         color: var(--text);
         font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        padding-bottom: max(var(--sb), var(--bottom-padding, 0px));
       }
       button, input { font: inherit; }
       button { min-height: 2.25rem; cursor: pointer; border: 0; color: inherit; background: none; }
@@ -145,6 +145,15 @@
       .finished p.note { margin: 0.25rem 0 0; font-size: 0.875rem; font-weight: 700; }
 
       /* 게임이 시작되면 조준 화면이 폰 화면 전체를 덮고, 바탕은 카메라 영상만 보인다 */
+      :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+      /* 게임 화면은 늘 가로다. 폰 화면이 세로로 잠겨 있으면 화면 내용을 옆으로 돌려 그린다(크기는 layoutStage가 넣는다) */
+      .stage.turn { right: auto; bottom: auto; transform: translate(-50%, -50%) rotate(90deg); --sl: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-left, 0px); }
+      .stage.turn.rev { transform: translate(-50%, -50%) rotate(-90deg); --sl: env(safe-area-inset-bottom, 0px); --sr: env(safe-area-inset-top, 0px); --st: env(safe-area-inset-left, 0px); --sb: env(safe-area-inset-right, 0px); }
+      .stage.boxed { bottom: auto; right: auto; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax #000; }
+      /* 카메라 영상은 폰에 붙어 있으므로, 화면을 돌린 만큼 되돌려 놓는다 */
+      .stage video.back { inset: auto; left: 50%; top: 50%; width: var(--sh); height: var(--sw); transform: translate(-50%, -50%) rotate(-90deg); }
+      .stage.rev video.back { transform: translate(-50%, -50%) rotate(90deg); }
+      .stage .gun3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
       .stage {
         position: fixed; inset: 0; z-index: 40; overflow: hidden;
         touch-action: none; user-select: none; -webkit-user-select: none;
@@ -156,10 +165,10 @@
         .stage.sim-bg { background: linear-gradient(to bottom, #0c2a4d, #164e7e 55%, #14532d); }
       }
       .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-      .sim-sun { position: absolute; right: 1.5rem; top: calc(env(safe-area-inset-top, 0px) + 8.5rem); width: 3.5rem; height: 3.5rem; border-radius: 999px; background: var(--sun); }
+      .sim-sun { position: absolute; right: 1.5rem; top: calc(var(--st) + 8.5rem); width: 3.5rem; height: 3.5rem; border-radius: 999px; background: var(--sun); }
       .sim-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: rgb(74 222 128 / 0.7); }
       @media (prefers-color-scheme: dark) { .sim-ground { background: rgb(22 101 52 / 0.7); } }
-      .sim-tag { position: absolute; left: 0.75rem; bottom: calc(env(safe-area-inset-bottom, 0px) + 8.6rem); z-index: 6; border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 700; margin: 0; }
+      .sim-tag { position: absolute; left: 0.75rem; bottom: calc(var(--sb) + 8.6rem); z-index: 6; border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 700; margin: 0; }
       .enemy { position: absolute; top: 50%; width: 4rem; height: 4rem; }
       .enemy .avatar { width: 4rem; height: 4rem; font-size: 1.5rem; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); animation: bob 1.6s ease-in-out infinite; }
       .enemy.in-sight .avatar { box-shadow: 0 0 0 4px var(--danger); }
@@ -172,7 +181,7 @@
       .person-box { position: absolute; border: 3px solid rgb(255 255 255 / 0.85); border-radius: 0.6rem; box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.45); }
       .person-box.in-sight { border-color: var(--danger); }
       .person-box .tag { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 0.3rem; white-space: nowrap; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
-      .stage .cover { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 0.75rem); top: calc(env(safe-area-inset-top, 0px) + 11.7rem); z-index: 10; border: 0; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.35rem 0.7rem; font-size: 0.75rem; font-weight: 800; }
+      .stage .cover { position: absolute; left: calc(var(--sl) + 0.75rem); top: calc(var(--st) + 11.7rem); z-index: 10; border: 0; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.35rem 0.7rem; font-size: 0.75rem; font-weight: 800; }
       .stage .cover.on { background: #15803d; }
       .edge-tag { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
       .edge-tag.right { right: 0.5rem; }
@@ -216,9 +225,7 @@
       .gun.reload .kick { animation: reload-move var(--reload-ms, 1500ms) ease-in-out var(--rd, 0ms); }
       .gun.swap .kick { animation: swap-in 0.32s ease-out; }
       .gun.down .kick { transform: translateY(70%) rotate(14deg); transition: transform 0.4s ease-in; }
-      @media (orientation: landscape) {
-        .gun { --w: min(66vw, 150vh); left: calc(56vw - var(--mx) * var(--w)); bottom: calc(var(--w) * -0.23); }
-      }
+      .gun { --w: min(calc(var(--sw) * 0.66), calc(var(--sh) * 1.5)); left: calc(calc(var(--sw) * 0.56) - var(--mx) * var(--w)); bottom: calc(var(--w) * -0.23); }
       .stage.shake { animation: shake 0.16s linear; }
       .gate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; background: rgb(0 0 0 / 0.55); padding: 0 1.5rem; text-align: center; color: #fff; }
       .gate .title { font-family: var(--font-display); font-size: 1.875rem; line-height: 1.3; margin: 0; }
@@ -226,7 +233,7 @@
       .gate .start { width: 100%; max-width: 20rem; border-radius: 1.5rem; background: var(--grass); color: #fff; padding: 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
       .gate .sim, .calib .sim { border-radius: 999px; background: rgb(255 255 255 / 0.15); color: #fff; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; }
       .gate .err, .calib .err { margin: 0; font-size: 0.8125rem; font-weight: 700; color: #fca5a5; }
-      .calib { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; background: rgb(0 0 0 / 0.55); padding: 1rem 1.5rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); text-align: center; color: #fff; }
+      .calib { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; background: rgb(0 0 0 / 0.55); padding: 1rem 1.5rem; padding-bottom: calc(var(--sb) + 1rem); text-align: center; color: #fff; }
       .calib .title { font-family: var(--font-display); font-size: 1.5rem; margin: 0; }
       .calib .desc { font-size: 0.875rem; opacity: 0.9; margin: 0; }
       .calib .note { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--sun); }
@@ -234,16 +241,16 @@
       .countdown { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.35); color: #fff; pointer-events: none; }
       .countdown .num { font-family: var(--font-display); font-size: 6rem; line-height: 1; animation: pop-in 0.3s ease-out; }
       .countdown .cap { font-size: 0.875rem; font-weight: 700; }
-      .stage .mute { position: absolute; right: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); z-index: 10; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 1rem; font-weight: 700; }
+      .stage .mute { position: absolute; right: 0.75rem; top: calc(var(--st) + 0.75rem); z-index: 10; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 1rem; font-weight: 700; }
       /* 카메라 위에 남기는 조작: 나가기·정면 다시 맞추기(위), 내 체력(왼쪽 위), 쏘기(아래) */
-      .stage .top-bar { position: absolute; left: 0.75rem; right: 4.5rem; top: calc(env(safe-area-inset-top, 0px) + 0.75rem); z-index: 10; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .stage .top-bar { position: absolute; left: 0.75rem; right: 4.5rem; top: calc(var(--st) + 0.75rem); z-index: 10; display: flex; flex-wrap: wrap; gap: 0.5rem; }
       .stage .top-bar button { border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 700; }
       .stage .top-bar .leave { color: #fca5a5; }
-      .stage .finished { position: absolute; left: 0.75rem; right: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 7.25rem); z-index: 12; margin: 0; }
+      .stage .finished { position: absolute; left: 0.75rem; right: 0.75rem; top: calc(var(--st) + 7.25rem); z-index: 12; margin: 0; }
       /* 조작: 왼쪽 아래 좌우 조준, 오른쪽 아래 쏘기·장전·총 바꾸기, 왼쪽 위 탄환 */
-      .stage .aim-pad { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 0.75rem); bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); z-index: 10; display: flex; gap: 0.5rem; }
+      .stage .aim-pad { position: absolute; left: calc(var(--sl) + 0.75rem); bottom: calc(var(--sb) + 1rem); z-index: 10; display: flex; gap: 0.5rem; }
       .stage .aim-pad button { width: 3.4rem; height: 3.4rem; border-radius: 0.9rem; background: rgb(15 19 27 / 0.92); border: 2px solid rgb(255 255 255 / 0.85); color: #fff; font-size: 1.25rem; padding: 0; }
-      .stage .shoot-pad { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 0.75rem); bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); z-index: 10; width: 5.6rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; }
+      .stage .shoot-pad { position: absolute; right: calc(var(--sr) + 0.75rem); bottom: calc(var(--sb) + 1rem); z-index: 10; width: 5.6rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; }
       .stage .shoot-pad button { background: none center / contain no-repeat; padding: 0; border: 0; color: #fff; }
       .stage .shoot-pad button:disabled, .stage .swap-btn:disabled { opacity: 1; }
       .stage .shoot-pad .fire-btn { width: 5.6rem; height: 5.6rem; border-radius: 999px; background-image: url(assets/btn_fire.webp); box-shadow: none; flex: none; }
@@ -253,7 +260,7 @@
       .stage .shoot-pad .reload-btn.locked { background-image: url(assets/btn_reload_locked.webp); }
       .stage .aim-pad { flex-wrap: wrap; width: 7.3rem; }
       .stage .aim-pad .swap-btn { width: 100%; height: 2.6rem; border-radius: 0.9rem; font-size: 0.85rem; font-weight: 800; }
-      .stage .ammo { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 0.75rem); top: calc(env(safe-area-inset-top, 0px) + 7.2rem); z-index: 10; width: 7.6rem; padding: 0.35rem 0.6rem 0.45rem; background: #14181f; color: #fff; pointer-events: none;
+      .stage .ammo { position: absolute; left: calc(var(--sl) + 0.75rem); top: calc(var(--st) + 7.2rem); z-index: 10; width: 7.6rem; padding: 0.35rem 0.6rem 0.45rem; background: #14181f; color: #fff; pointer-events: none;
         clip-path: polygon(0.5rem 0, calc(100% - 0.5rem) 0, 100% 0.5rem, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0.5rem 100%, 0 calc(100% - 0.5rem), 0 0.5rem); }
       .stage .ammo .cap { display: block; font-size: 0.7rem; font-weight: 700; opacity: 0.85; }
       .stage .ammo .row { display: flex; align-items: baseline; justify-content: space-between; }
@@ -265,28 +272,37 @@
       .stage .ammo.reloading .bar i { animation: fill-bar var(--reload-ms, 1500ms) linear var(--rd, 0ms) forwards; }
       @keyframes fill-bar { from { width: 0; } to { width: 100%; } }
       /* 위쪽 HUD: 왼쪽 체력, 오른쪽 남은 상대 수 */
-      .stage .hud { position: absolute; left: 0.75rem; right: 0.75rem; top: calc(env(safe-area-inset-top, 0px) + 3.6rem); z-index: 10; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; pointer-events: none; }
+      .stage .hud { position: absolute; left: 0.75rem; right: 0.75rem; top: calc(var(--st) + 3.6rem); z-index: 10; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; pointer-events: none; }
       .stage .hud .box { border-radius: 0.75rem; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.35rem 0.7rem; }
       .stage .hud .cap { display: block; font-size: 0.7rem; font-weight: 700; opacity: 0.8; }
-      .stage .hud .hearts { display: block; font-size: 1.15rem; line-height: 1.25; }
+      .stage .hud .myhp { gap: 0.55rem; white-space: nowrap; }
+      .hpbar { display: block; width: 7.5rem; height: 0.7rem; background: rgb(255 255 255 / 0.2); overflow: hidden; clip-path: polygon(0.3rem 0, 100% 0, calc(100% - 0.3rem) 100%, 0 100%); }
+      .hpbar i { display: block; height: 100%; transition: width 0.25s ease-out; }
+      .stage .hud .hpn { font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1; min-width: 2.3rem; text-align: right; }
+      .mini { display: inline-block; vertical-align: middle; width: 2.6rem; height: 0.4rem; margin: 0 0.3rem 0.1rem; border-radius: 999px; background: rgb(255 255 255 / 0.28); overflow: hidden; }
+      .mini i { display: block; height: 100%; }
+      /* 맞힌 만큼 떠오르는 숫자 */
+      .dmg { position: absolute; left: calc(50% + 2.2rem); top: calc(50% - 2.6rem); z-index: 8; pointer-events: none; font-family: var(--font-display); font-size: 1.7rem; color: #ffe066; text-shadow: 0 0 3px #000, 0 2px 4px rgb(0 0 0 / 0.7); animation: dmg-up 0.8s ease-out forwards; }
+      .dmg.kill { color: #ff6b6b; font-size: 2.1rem; }
+      @keyframes dmg-up { 0% { opacity: 0; transform: translateY(0.6rem) scale(0.7); } 15% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1.6rem); } }
+      /* 체력이 얼마 안 남으면 화면 가장자리가 붉어진다 */
+      .stage.weak::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; box-shadow: inset 0 0 4.5rem rgb(239 68 68 / 0.6); }
       .stage .hud .num { display: block; font-family: var(--font-display); font-size: 1.45rem; line-height: 1.1; text-align: right; }
-      .stage .toast { position: absolute; z-index: 10; top: calc(env(safe-area-inset-top, 0px) + 14.2rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
+      .stage .toast { position: absolute; z-index: 10; top: calc(var(--st) + 14.2rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
 
       .fire-row { display: flex; align-items: stretch; gap: 0.5rem; margin-top: 0.75rem; }
-      @media (orientation: landscape) {
-        .stage .hud { right: auto; left: calc(env(safe-area-inset-left, 0px) + 0.75rem); top: calc(env(safe-area-inset-top, 0px) + 0.6rem); }
+        .stage .hud { right: auto; left: calc(var(--sl) + 0.75rem); top: calc(var(--st) + 0.6rem); }
         .stage .hud .box { display: flex; align-items: center; gap: 0.4rem; min-height: 2.3rem; }
         .stage .hud .num { font-size: 1.2rem; }
-        .stage .top-bar { left: auto; right: calc(env(safe-area-inset-right, 0px) + 4.2rem); top: calc(env(safe-area-inset-top, 0px) + 0.6rem); }
-        .stage .mute { right: calc(env(safe-area-inset-right, 0px) + 0.75rem); top: calc(env(safe-area-inset-top, 0px) + 0.6rem); }
-        .stage .ammo { top: calc(env(safe-area-inset-top, 0px) + 3.6rem); }
-        .stage .toast { top: calc(env(safe-area-inset-top, 0px) + 3.7rem); max-width: 50%; }
-        .stage .cover { top: calc(env(safe-area-inset-top, 0px) + 8rem); }
-        .stage .finished { top: calc(env(safe-area-inset-top, 0px) + 3.6rem); left: 22%; right: 22%; }
-        .stage .sim-tag { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 8.2rem); left: calc(env(safe-area-inset-left, 0px) + 0.75rem); }
+        .stage .top-bar { left: auto; right: calc(var(--sr) + 4.2rem); top: calc(var(--st) + 0.6rem); }
+        .stage .mute { right: calc(var(--sr) + 0.75rem); top: calc(var(--st) + 0.6rem); }
+        .stage .ammo { top: calc(var(--st) + 3.6rem); }
+        .stage .toast { top: calc(var(--st) + 3.7rem); max-width: 50%; }
+        .stage .cover { top: calc(var(--st) + 8rem); }
+        .stage .finished { top: calc(var(--st) + 3.6rem); left: 22%; right: 22%; }
+        .stage .sim-tag { bottom: auto; top: calc(var(--st) + 8.2rem); left: calc(var(--sl) + 0.75rem); }
         .gate { gap: 0.5rem; } .gate .title { font-size: 1.4rem; } .gate .title br { display: none; } .gate .start, .calib .start { padding: 0.7rem; font-size: 1.25rem; }
         .calib { gap: 0.3rem; }
-      }
       .aim-btn { border-radius: 1rem; background: var(--surface); padding: 0 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
       .fire-btn { flex: 1; border-radius: 1.5rem; background: var(--danger); color: #fff; padding: 1.25rem 1rem; font-family: var(--font-display); font-size: 1.875rem; box-shadow: 0 4px 14px rgb(239 68 68 / 0.35); }
       .play-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
@@ -310,7 +326,7 @@
       @keyframes sway { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0.25%, 0.7%); } }
       @keyframes reload-move { 0% { transform: none; } 22% { transform: translate(4%, 20%) rotate(13deg); } 48% { transform: translate(3%, 23%) rotate(11deg); } 54% { transform: translate(3%, 18%) rotate(12deg); } 76% { transform: translate(3%, 20%) rotate(12deg); } 100% { transform: none; } }
       @keyframes swap-in { 0% { transform: translate(6%, 62%) rotate(16deg); } 100% { transform: none; } }
-      @keyframes shake { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-3px, 2px); } 50% { transform: translate(3px, -2px); } 75% { transform: translate(-2px, -1px); } }
+      @keyframes shake { 0%, 100% { translate: 0 0; } 25% { translate: -3px 2px; } 50% { translate: 3px -2px; } 75% { translate: -2px -1px; } }
       @keyframes hitmark { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(0.7); } 30% { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(1); } }
       @media (prefers-reduced-motion: reduce) {
         .fx-flash, .fx-x, .finished, .countdown .num, .enemy .avatar { animation: none; }
@@ -595,13 +611,9 @@
         var b = (to.angleDeg * Math.PI) / 180;
         return (Math.atan2(Math.sin(b) - Math.sin(a), Math.cos(b) - Math.cos(a)) * 180) / Math.PI;
       }
-      function hearts(hp) {
-        if (hp <= 0) return "탈락";
-        var full = Math.ceil(hp / 25);
-        var s = "";
-        for (var i = 0; i < full; i++) s += "❤️";
-        for (var j = full; j < 4; j++) s += "🤍";
-        return s;
+      function hpColor(hp) { return hp > 50 ? "#4ade80" : hp > 30 ? "#facc15" : "#f87171"; }
+      function hpTag(hp) {
+        return hp <= 0 ? "탈락" : '<span class="mini"><i style="width:' + hp + "%;background:" + hpColor(hp) + '"></i></span>' + hp;
       }
       function randId() {
         return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -609,7 +621,7 @@
       var TEAM_COLOR = { red: "#ef4444", blue: "#3b82f6", none: "#f59e0b" };
       var TEAM_LABEL = { red: "빨강 팀", blue: "파랑 팀", none: "" };
       function modeLabel(mode) { return mode === "duel" ? "1대1" : mode === "solo" ? "개인전" : "팀전"; }
-      function maxPlayers(mode) { return mode === "duel" ? 2 : mode === "solo" ? 4 : 6; }
+      function maxPlayers(mode) { return mode === "duel" ? 2 : 6; }
 
       /* ---------- 동기화 통로: MQTT(공개 브로커 2곳) + ntfy ---------- */
       function mqttTopic(code) { return "noliteo-ar-tag/v1/" + code; }
@@ -859,8 +871,7 @@
       };
 
       /* ---------- 게임 상태 ---------- */
-      var DAMAGE = 25;
-      /* 총은 생김새와 소리만 다르고 세기·탄환 수·장전 시간은 같다(판정은 방장이 그대로 맡는다) */
+      /* dmg: 한 발의 피해(체력 100), gap: 다음 발까지(ms). 센 총일수록 느리다. 탄환 수와 장전 시간은 같다. 판정은 방장이 한다 */
       var MAG = 6;
       /* 카메라 화면 기준. 폰 뒤쪽 기본 카메라의 긴 변 화각을 약 64도로 본다(tan 32도) */
       var TAN_LONG = 0.625;
@@ -868,17 +879,16 @@
       var BOT_TOL = 5;           /* 카메라 화면에서 봇을 맞히는 좌우 폭(도) */
       var PITCH_TOL = 14;        /* 위아래 폭(도) */
       var CAMERA_H = 1.25;       /* 폰을 든 높이(m) */
-      var COVER_M = 2.4;         /* 봇 쪽으로 이 거리(m) 안에 막힌 것이 있으면 숨은 것으로 본다 */
+      var COVER_M = 2.4;         /* 봇 쪽으로 이 거리(m) 안에 막힌 것이 있으면 숨은 것으로 본다. 가로 화면에서는 3m쯤(checkWalls) */
       var RELOAD_MS = 1500;
       var WEAPONS = {
-        rifle:   { name: "소총",   mx: 0.291, my: 0.372, kx: "2%",   ky: "2.4%", kr: "2.4deg", kick: 150, flash: "30%" },
-        pistol:  { name: "권총",   mx: 0.278, my: 0.315, kx: "2.5%", ky: "3%",   kr: "6deg",   kick: 190, flash: "28%" },
-        shotgun: { name: "산탄총", mx: 0.262, my: 0.354, kx: "4%",   ky: "4.5%", kr: "6deg",   kick: 280, flash: "42%" }
+        rifle:   { name: "소총", dmg: 30, gap: 650,  mx: 0.291, my: 0.372, kx: "2%",   ky: "2.4%", kr: "2.4deg", kick: 150, flash: "30%" },
+        pistol:  { name: "권총", dmg: 20, gap: 400,  mx: 0.278, my: 0.315, kx: "2.5%", ky: "3%",   kr: "6deg",   kick: 190, flash: "28%" },
+        shotgun: { name: "산탄총", dmg: 45, gap: 1150, mx: 0.262, my: 0.354, kx: "4%",   ky: "4.5%", kr: "6deg",   kick: 280, flash: "42%" }
       };
       var WEAPON_ORDER = ["rifle", "pistol", "shotgun"];
       var savedWeapon = null;
       try { savedWeapon = localStorage.getItem("noliteo-weapon"); } catch (e) {}
-      var COOLDOWN_MS = 700;
 
       var app = document.getElementById("app");
 
@@ -926,7 +936,7 @@
         cameraError: "",
         compassError: "",
         countdown: null,
-        pendingShot: null,       /* {key, aimDeg, retries, timer} 게스트 사격 확인 대기 */
+        pendingShots: {},        /* key별 {key, retries, timer} 게스트 사격 확인 대기 */
         lastShotAt: {},          /* 방장 판정용 쿨다운 (playerId -> ts) */
         processedShots: {},      /* 방장: 이미 처리한 사격 key */
         botLastShot: {},
@@ -963,7 +973,7 @@
       function hostAddEvent(text, actorId, kind, shotKey, extra) {
         G.eventSeq += 1;
         var ev = { id: G.eventSeq, text: text, actorId: actorId || null, kind: kind || "info", shotKey: shotKey || null };
-        if (extra) { ev.reason = extra.reason; ev.targetId = extra.targetId; }
+        if (extra) { ev.reason = extra.reason; ev.targetId = extra.targetId; ev.dmg = extra.dmg; }
         G.events.push(ev);
         if (G.events.length > 30) G.events = G.events.slice(-30);
       }
@@ -996,13 +1006,15 @@
           hostAddEvent("🏆 " + winner + " 승리!", null, "info");
         }
       }
-      function hostApplyDamage(shooter, target, shotKey) {
-        target.hp = Math.max(0, target.hp - DAMAGE);
+      function botWeapon(bot) { return ["rifle", "pistol", "shotgun"][bot.slot % 3]; }
+      function hostApplyDamage(shooter, target, shotKey, weapon) {
+        var dmg = (WEAPONS[weapon] || WEAPONS.rifle).dmg;
+        target.hp = Math.max(0, target.hp - dmg);
         hostAddEvent(
           target.hp === 0
             ? "💥 " + shooter.name + " → " + target.name + " 명중! " + target.name + " 탈락"
-            : "🎯 " + shooter.name + " → " + target.name + " 명중! (남은 하트 " + Math.ceil(target.hp / 25) + "개)",
-          shooter.id, "hit", shotKey
+            : "🎯 " + shooter.name + " → " + target.name + " 명중! (남은 체력 " + target.hp + ")",
+          shooter.id, "hit", shotKey, { targetId: target.id, dmg: dmg }
         );
         hostCheckWin();
         return target.hp;
@@ -1010,7 +1022,7 @@
       /* 사격 판정. 반환: {hit, target, reason} 또는 null(무효)
          view는 쏜 폰의 카메라가 본 것: {ar, pitch, blocked:[벽에 가린 봇], see:조준점에 사람이 보이나(true·false·모름 null)}
          카메라를 안 쓰거나 예전 판으로 들어온 폰이면 view가 없고, 방향만으로 판정한다 */
-      function hostShoot(shooterId, aimDeg, shotKey, view) {
+      function hostShoot(shooterId, aimDeg, shotKey, view, weapon) {
         if (!G.room || G.room.status !== "playing") return null;
         /* 조준 각도가 숫자가 아니면(깨진 메시지 등) 판정하지 않는다 */
         if (typeof aimDeg !== "number" || !isFinite(aimDeg)) return null;
@@ -1019,7 +1031,8 @@
         if (!shooter || shooter.hp <= 0) return null;
         if (shotKey && G.processedShots[shotKey]) return null;
         var now = Date.now();
-        if (now - (G.lastShotAt[shooterId] || 0) < COOLDOWN_MS) return null;
+        /* 통신이 몰려 두 발이 붙어서 올 수 있어 실제 간격보다 넉넉히 받아 준다 */
+        if (now - (G.lastShotAt[shooterId] || 0) < (WEAPONS[weapon] || WEAPONS.rifle).gap * 0.55) return null;
         G.lastShotAt[shooterId] = now;
         if (shotKey) G.processedShots[shotKey] = 1;
         var v = view && typeof view === "object" && view.ar === true ? view : null;
@@ -1043,8 +1056,8 @@
           if (diff <= tol && diff / tol < bestRank) { bestRank = diff / tol; best = p; }
         });
         if (best) {
-          var hp = hostApplyDamage(shooter, best, shotKey);
-          return { hit: true, target: best, hp: hp };
+          var hp = hostApplyDamage(shooter, best, shotKey, weapon);
+          return { hit: true, target: best, hp: hp, dmg: (WEAPONS[weapon] || WEAPONS.rifle).dmg };
         }
         hostAddEvent(reason === "wall" ? "🧱 " + shooter.name + "의 사격이 벽에 맞았어요" : "💨 " + shooter.name + "의 사격이 빗나갔어요",
           shooter.id, "miss", shotKey, { reason: reason });
@@ -1061,7 +1074,7 @@
         players.forEach(function (p, i) {
           p.angleDeg = Math.round((i * 360) / players.length);
           p.hp = 100;
-          G.lastShotAt[p.id] = now - COOLDOWN_MS;
+          G.lastShotAt[p.id] = 0;
           G.botLastShot[p.id] = now;
         });
         G.room.status = "playing";
@@ -1100,7 +1113,7 @@
           if (!targets.length) return;
           var target = targets[Math.floor(Math.random() * targets.length)];
           if (isCovered(target.id, bot.id)) hostAddEvent("🧱 " + bot.name + "의 사격이 벽에 막혔어요", bot.id, "block", null, { targetId: target.id });
-          else if (Math.random() < 0.55) hostApplyDamage(bot, target, null);
+          else if (Math.random() < 0.55) hostApplyDamage(bot, target, null, botWeapon(bot));
           else hostAddEvent("💨 " + bot.name + "의 사격이 빗나갔어요", bot.id, "miss");
           changed = true;
         });
@@ -1144,7 +1157,7 @@
         if (msg.type === "join") { hostHandleJoin(msg); return; }
         if (msg.type === "add-bot") { hostAddBot(); return; }
         if (msg.type === "shoot") {
-          var r = hostShoot(msg.playerId, msg.aimDeg, msg.shotKey, msg.view);
+          var r = hostShoot(msg.playerId, msg.aimDeg, msg.shotKey, msg.view, msg.weapon);
           if (r) { hostBroadcast(false); onStateChanged(); }
           return;
         }
@@ -1252,12 +1265,12 @@
             }
             else if (e.kind === "hit") { Sound.shot(true); }
           }
-          if (G.pendingShot && e.shotKey === G.pendingShot.key) {
-            var pending = G.pendingShot;
-            G.pendingShot = null;
+          if (e.shotKey && G.pendingShots[e.shotKey]) {
+            var pending = G.pendingShots[e.shotKey];
+            delete G.pendingShots[e.shotKey];
             clearTimeout(pending.timer);
             if (e.kind === "hit") {
-              fxHit(/탈락/.test(e.text));
+              fxHit(/탈락/.test(e.text), e.dmg);
               Sound.hit();
               if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
               G.message = e.text.replace(/^[^ ]+ /, "");
@@ -1270,7 +1283,7 @@
         /* 내 체력 감소 */
         if (m && G.prevHp !== null && m.hp < G.prevHp) {
           fxFlash();
-          G.message = m.hp === 0 ? "탈락했어요! 다음 판을 기다려요" : "맞았어요! 남은 하트 " + Math.ceil(m.hp / 25) + "개";
+          G.message = m.hp === 0 ? "탈락했어요! 다음 판을 기다려요" : "맞았어요! 체력 -" + (G.prevHp - m.hp);
           Sound.hurt(140);
           if (navigator.vibrate) navigator.vibrate(200);
         }
@@ -1325,7 +1338,7 @@
         G.cameraError = "";
         G.compassError = "";
         G.countdown = null;
-        G.pendingShot = null;
+        G.pendingShots = {};
         G.cover = {};
         G.wall = {};
         G.seenEventIds = {};
@@ -1557,6 +1570,7 @@
       function refillAmmo() {
         clearTimeout(G.reloadTimer);
         G.reloadTimer = null;
+        if (gun3d && G.ammo < MAG && !G.reloading) gun3d.idle();
         G.reloading = false;
         G.ammo = MAG;
       }
@@ -1566,9 +1580,9 @@
         if (G.reloading || G.ammo >= MAG) return;
         G.reloading = true;
         G.reloadAt = Date.now();
-        gunNode().style.setProperty("--rd", "0ms");
         Sound.reload(G.weapon);
-        restartAnim(gunNode(), "reload", RELOAD_MS);
+        if (gun3d) gun3d.reload(RELOAD_MS);
+        else { gunNode().style.setProperty("--rd", "0ms"); restartAnim(gunNode(), "reload", RELOAD_MS); }
         renderPlayControls();
         G.reloadTimer = setTimeout(function () { refillAmmo(); renderPlayControls(); }, RELOAD_MS);
       }
@@ -1579,7 +1593,7 @@
         dressGun();
         Sound.unlock();
         Sound.draw();
-        restartAnim(gunNode(), "swap", 330);
+        if (gun3d) gun3d.weapon(G.weapon); else restartAnim(gunNode(), "swap", 330);
         renderPlayControls();
       }
       function fire() {
@@ -1601,17 +1615,16 @@
           G.cooldown = false;
           if (G.ammo <= 0) reload();
           renderPlayControls();
-        }, 750);
-        var aim = aimDeg();
-        var view = shotView();
+        }, WEAPONS[G.weapon].gap);
+        var aim = aimDeg(), view = shotView(), weapon = G.weapon;
         if (G.isHost) {
-          var r = hostShoot(G.myId, aim, null, view);
+          var r = hostShoot(G.myId, aim, null, view, weapon);
           if (r) {
             if (r.hit) {
-              fxHit(r.hp === 0);
+              fxHit(r.hp === 0, r.dmg);
               Sound.hit();
               if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
-              G.message = r.hp === 0 ? r.target.name + " 탈락!" : r.target.name + " 명중! 남은 하트 " + Math.ceil(r.hp / 25) + "개";
+              G.message = r.hp === 0 ? r.target.name + " 탈락!" : r.target.name + " 명중! 남은 체력 " + r.hp;
             } else {
               if (r.reason === "wall") Sound.thud(60); else Sound.whizz(120);
               G.message = missText(r.reason);
@@ -1623,16 +1636,16 @@
         } else {
           var key = G.myId + "-shot-" + Date.now() + "-" + Math.floor(Math.random() * 1e6);
           var pending = { key: key, aimDeg: aim, retries: 0, timer: null };
-          G.pendingShot = pending;
+          G.pendingShots[key] = pending;
           var send = function () {
-            if (G.bus) G.bus.send({ type: "shoot", playerId: G.myId, aimDeg: aim, shotKey: key, view: view });
+            if (G.bus) G.bus.send({ type: "shoot", playerId: G.myId, aimDeg: aim, shotKey: key, view: view, weapon: weapon });
           };
           send();
           var retry = function () {
-            if (G.pendingShot !== pending) return;
+            if (!G.pendingShots[key]) return;
             pending.retries += 1;
             if (pending.retries > 2) {
-              G.pendingShot = null;
+              delete G.pendingShots[key];
               G.message = "연결이 느려요. 다시 쏴 보세요";
               renderRoom();
               return;
@@ -1719,6 +1732,9 @@
               if (e.beta != null && e.gamma != null) {
                 var up = Math.asin(Math.max(-1, Math.min(1, -Math.cos(e.beta * Math.PI / 180) * Math.cos(e.gamma * Math.PI / 180)))) * 180 / Math.PI;
                 G.pitch += (up - G.pitch) * 0.35;
+                /* 어느 옆면이 위로 왔는지 보고 화면을 돌리는 쪽을 맞춘다 */
+                var side = -Math.cos(e.beta * Math.PI / 180) * Math.sin(e.gamma * Math.PI / 180);
+                if (Math.abs(side) > 0.6 && (side > 0 ? 90 : -90) !== holdSide) { holdSide = side > 0 ? 90 : -90; layoutStage(); }
               }
               headingRef = heading;
               if (calibRef == null) calibRef = heading;
@@ -1753,12 +1769,33 @@
         if (compassHandler) window.removeEventListener("deviceorientation", compassHandler);
         G.compassOn = false;
       }
+      /* 폰 화면이 세로일 때 게임 화면을 얼마나 돌려 그리나(도). 오른쪽 옆면이 위로 오게 들면 90, 반대로 들면 -90. 이미 가로면 0 */
+      var holdSide = 90;
+      function touchPhone() { return navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia("(pointer: coarse)").matches); }
+      function stageTurn() { return window.innerWidth < window.innerHeight && touchPhone() ? holdSide : 0; }
+      function layoutStage() {
+        var stage = $("#stage");
+        if (!stage) return;
+        var w = window.innerWidth, h = window.innerHeight, t = stageTurn(), boxed = !t && w < h, st = stage.style;
+        var W = t ? h : w, H = t ? w : boxed ? Math.round(w * 0.5) : h;
+        stage.classList.toggle("turn", t !== 0); stage.classList.toggle("rev", t < 0); stage.classList.toggle("boxed", boxed);
+        st.setProperty("--sw", W + "px"); st.setProperty("--sh", H + "px");
+        st.width = W + "px"; st.height = H + "px"; st.left = t || boxed ? w / 2 + "px" : "0"; st.top = t || boxed ? h / 2 + "px" : "0";
+        if (camVideo) camVideo.classList.toggle("back", camTurn() !== 0);
+        if (gun3d && gun3d.canvas.parentNode === stage) gun3d.resize();
+      }
+      /* 영상을 게임 화면에 바로 세우려면 돌려야 하는 각도. 브라우저가 이미 가로 영상을 주면 돌리지 않는다 */
+      function camTurn() {
+        var t = stageTurn();
+        return t && camVideo && camVideo.videoWidth && camVideo.videoWidth < camVideo.videoHeight ? -t : 0;
+      }
       /* 카메라 화면이 실제로 보여 주는 각도. tx·ty는 영상 전체의 반쪽 tan, fx·fy는 그중 화면에 보이는 비율(화면을 꽉 채우느라 잘린다) */
       function viewGeom() {
         if (!G.cameraOn || G.arStage !== "playing" || !camVideo || !camVideo.videoWidth) return null;
         var stage = $("#stage");
         if (!stage || !stage.clientWidth) return null;
-        var sw = stage.clientWidth, sh = stage.clientHeight, vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+        var sw = stage.clientWidth, sh = stage.clientHeight, side = camTurn() !== 0;
+        var vw = side ? camVideo.videoHeight : camVideo.videoWidth, vh = side ? camVideo.videoWidth : camVideo.videoHeight;
         var k = Math.max(sw / vw, sh / vh), L = Math.max(vw, vh);
         var g = { sw: sw, sh: sh, tx: TAN_LONG * vw / L, ty: TAN_LONG * vh / L, fx: sw / (vw * k), fy: sh / (vh * k) };
         g.halfX = deg(Math.atan(g.tx * g.fx));
@@ -1802,7 +1839,7 @@
             frameId += 1;
             sent = { id: frameId, at: Date.now(), aim: aimDeg(), pitch: G.pitch };
             var w = wants();
-            worker.postMessage({ type: "frame", id: frameId, bitmap: bmp, depth: w.depth && has.depth, person: w.person && has.person }, [bmp]);
+            worker.postMessage({ type: "frame", id: frameId, bitmap: bmp, turn: camTurn(), depth: w.depth && has.depth, person: w.person && has.person }, [bmp]);
           }).catch(function () { busy = false; schedule(400); });
         }
         function onMessage(ev) {
@@ -1852,6 +1889,9 @@
         var near = mid(floor), off = Math.atan(g.ty * 0.94), below = deg(off) - r.pitch;
         var usable = below >= 8 && near > 0.3;
         var floorZ = usable ? CAMERA_H / Math.sin(below * Math.PI / 180) * Math.cos(off) : 0;
+        /* 가로 화면은 위아래가 좁아 벽 앞에 서면 바닥이 안 보인다. 맨 아래에 보이는 것이 벽이면 그 벽은 floorZ보다 가까우므로,
+           봇 쪽이 맨 아래와 비슷하게(80% 넘게) 가까우면 숨은 것으로 본다 */
+        var limit = Math.min(4.5, Math.max(COVER_M, floorZ * 1.25));
         var hidden = [];
         enemies().forEach(function (p) {
           if (!p.isBot) return;
@@ -1864,7 +1904,7 @@
           for (var i = 0; i < 9; i++) {
             var col = [];
             for (var j = -2; j <= 2; j++) col.push(at(cu + (i - 4) / 4 * hw, cv + j / 2 * hh));
-            wall.push(floorZ * near / Math.max(0.05, mid(col)) < COVER_M);
+            wall.push(floorZ * near / Math.max(0.05, mid(col)) < limit);
           }
           var l = 0, rr = 0;
           while (l < 9 && wall[l]) l++;
@@ -2007,7 +2047,7 @@
             '<div class="divider">여럿이 하려면</div>' +
             '<div class="grid2" role="group" aria-label="게임 방식">' +
               '<button type="button" class="mode-btn" data-action="mode" data-mode="solo" aria-pressed="' + (homeMode === "solo") + '">' +
-                '<span class="t">개인전</span><span class="s">최대 4명 · 각자 체력</span></button>' +
+                '<span class="t">개인전</span><span class="s">최대 6명 · 각자 체력</span></button>' +
               '<button type="button" class="mode-btn" data-action="mode" data-mode="team" aria-pressed="' + (homeMode === "team") + '">' +
                 '<span class="t">팀전</span><span class="s">최대 6명 · 빨강 vs 파랑</span></button>' +
             "</div>" +
@@ -2025,8 +2065,8 @@
             "<ol>" +
               "<li><strong>1대1:</strong> 한쪽이 1대1 방을 만들고 코드를 알려주면, 다른 폰에서 이 링크를 열어 이름과 코드를 넣고 참가해요. 서로 마주 보고 3~5m 떨어져 서요.</li>" +
               "<li><strong>여럿이:</strong> 모두 원을 그리고 둘러서서 원의 가운데를 보고 서요. 자리 순서가 화면 배치도와 같아야 해요.</li>" +
-              '<li>게임이 시작되면 "AR로 시작하기"를 눌러 카메라를 켜고, 정면을 맞춘 뒤 몸을 돌려 상대를 조준점에 넣고 쏘기! 총소리와 함께 상대 하트가 하나씩 줄어요.</li>' +
-              '<li>하트 4개가 다 없어지면 탈락해요. 끝나면 방장이 "바로 한 판 더"를 눌러 카메라를 끄지 않고 바로 다시 시작할 수 있어요.</li>' +
+              '<li>게임이 시작되면 "AR로 시작하기"를 눌러 카메라를 켜고, 정면을 맞춘 뒤 몸을 돌려 상대를 조준점에 넣고 쏘기! 맞힐 때마다 상대 체력이 줄어요.</li>' +
+              '<li>체력 100에서 시작해 0이 되면 탈락해요. 한 발의 피해는 권총 20, 소총 30, 산탄총 45예요. 센 총일수록 다음 발까지 오래 걸려요. 끝나면 방장이 "바로 한 판 더"를 눌러 카메라를 끄지 않고 바로 다시 시작할 수 있어요.</li>' +
             "</ol>" +
             "<h2>안전 약속</h2>" +
             "<ul>" +
@@ -2124,7 +2164,7 @@
             (sub.length ? '<span class="sub">' + esc(sub.join(" · ")) + "</span>" : "") + "</span>" +
             '<span class="hp" aria-label="' + esc(p.name) + " 체력 " + p.hp + '">' +
               '<span class="bar"><span class="fill" style="width:' + p.hp + "%;background-color:" + fillColor + '"></span></span>' +
-              '<span class="hearts" aria-hidden="true">' + hearts(p.hp) + "</span>" +
+              '<span class="hearts" aria-hidden="true">' + (p.hp <= 0 ? "탈락" : p.hp) + "</span>" +
             "</span></li>";
         }).join("");
         return '<ul class="players" aria-label="참가자">' + items + "</ul>";
@@ -2254,9 +2294,9 @@
         if (G.arStage === "gate" && !finished) {
           html += '<div class="gate">' +
             '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
-            '<p class="desc">실제 놀이터가 화면에 뜨고, 상대 이름표가 그 방향에 나타나요. 카메라와 방향 센서 권한을 허용해 주세요.</p>' +
+            '<p class="desc"><strong>📱 폰을 가로로 들어 주세요.</strong> 상대 이름표가 실제 방향에 나타나요. 카메라와 방향 센서 권한을 허용해 주세요.</p>' +
             '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
-            '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번만 약 30MB를 내려받으니 와이파이에서 켜 주세요.</p>' +
+            '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번 약 30MB를 받으니 와이파이를 켜 주세요.</p>' +
             errors +
             '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">" +
               (G.arBusy ? "켜는 중…" : "📷 AR로 시작하기") + "</button>" +
@@ -2295,7 +2335,7 @@
           '" aria-pressed="' + (!muted) + '">' + (muted ? "🔇" : "🔊") + "</button>";
         /* FPS식 위쪽 HUD: 내 체력, 남은 상대 수 */
         html += '<div class="hud">' +
-          '<div class="box"><span class="cap">내 체력</span><span class="hearts" id="my-hearts">' + (m ? hearts(m.hp) : "") + "</span></div>" +
+          '<div class="box myhp"><span class="cap">내 체력</span><span class="hpbar"><i id="my-hpbar"></i></span><b class="hpn" id="my-hp"></b></div>' +
           '<div class="box"><span class="cap">남은 상대</span><span class="num" id="foes-left">' + (m ? enemies().length : 0) + "</span></div>" +
         "</div>";
 
@@ -2334,7 +2374,29 @@
       }
 
       /* 손에 든 총. 화면을 다시 그려도 깜빡이거나 움직임이 끊기지 않게 한 요소를 계속 옮겨 쓴다(카메라 video와 같은 방식) */
-      var gunEl = null;
+      var gunEl = null, gun3d = null;
+      /* 3D 총은 뒤에서 받아 준비되면 바꿔 낀다. 못 쓰는 폰이면 그림 총(gunNode)을 그대로 쓴다 */
+      function loadGun3d() {
+        if (/[?&]gun=2d/.test(location.search)) return;
+        import("./gun3d.js").then(function (m) { return m.create(); }).then(function (g) {
+          gun3d = g;
+          g.canvas.addEventListener("webglcontextlost", function () { gun3d = null; if (g.canvas.parentNode) g.canvas.parentNode.removeChild(g.canvas); placeGun(); });
+          g.weapon(G.weapon, true);
+          placeGun();
+        }).catch(function (e) { if (window.console) console.warn("gun3d", e && e.message || e); });
+      }
+      function placeGun() {
+        var stage = $("#stage");
+        if (!stage || !aimReady()) return;
+        if (gun3d) {
+          if (gunEl && gunEl.parentNode) gunEl.parentNode.removeChild(gunEl);
+          gun3d.attach(stage, $("#fx"));
+          renderPlayControls();
+          return;
+        }
+        if (G.reloading) gunNode().style.setProperty("--rd", (G.reloadAt - Date.now()) + "ms");
+        stage.insertBefore(gunNode(), $("#fx"));
+      }
       function gunNode() {
         if (!gunEl) {
           gunEl = document.createElement("div");
@@ -2367,13 +2429,13 @@
         rb.disabled = out || G.reloading || G.ammo >= MAG;
         rb.classList.toggle("locked", rb.disabled);
         $("#swap-btn").disabled = G.reloading;
-        gunNode().classList.toggle("down", !!(m && m.hp <= 0));
+        if (gun3d) gun3d.down(!!(m && m.hp <= 0)); else gunNode().classList.toggle("down", !!(m && m.hp <= 0));
         var box = $("#ammo");
         if (G.reloading && !box.classList.contains("reloading")) box.style.setProperty("--rd", (G.reloadAt - Date.now()) + "ms");
         box.classList.toggle("reloading", G.reloading);
         box.classList.toggle("low", !G.reloading && G.ammo <= 2);
         box.style.setProperty("--reload-ms", RELOAD_MS + "ms");
-        $("#ammo-cap").textContent = G.reloading ? "장전 중…" : G.ammo === 1 ? "마지막 한 발" : WEAPONS[G.weapon].name;
+        $("#ammo-cap").textContent = G.reloading ? "장전 중…" : WEAPONS[G.weapon].name + " · 피해 " + WEAPONS[G.weapon].dmg;
         $("#ammo-n").textContent = String(G.ammo);
       }
       function updateStageHud() {
@@ -2410,7 +2472,7 @@
             if (hit) anyInSight = true;
             var x0 = pct(box[0] + slide, g.fx), y0 = pct(box[1], g.fy);
             return '<div class="person-box' + (hit ? " in-sight" : "") + '" style="left:' + x0 + "%;top:" + y0 + "%;width:" +
-              (box[2] - box[0]) / g.fx * 100 + "%;height:" + (box[3] - box[1]) / g.fy * 100 + '%"><span class="tag">' + esc(p.name) + " " + hearts(p.hp) + "</span></div>";
+              (box[2] - box[0]) / g.fx * 100 + "%;height:" + (box[3] - box[1]) / g.fy * 100 + '%"><span class="tag">' + esc(p.name) + " " + hpTag(p.hp) + "</span></div>";
           }
           if (Math.abs(relRight) > half * 1.04) {
             var onRight = relRight > 0;
@@ -2430,7 +2492,7 @@
           var clip = wall && (wall.left || wall.right) ? ' style="clip-path:inset(-15% ' + (wall.right ? wall.right * 100 : -15) + "% -15% " + (wall.left ? wall.left * 100 : -15) + '%)"' : "";
           return '<div class="enemy' + (inSight ? " in-sight" : "") + (seen && !p.isBot ? " far" : "") + '" style="left:' + x + "%;top:" + y +
             "%;transform:translate(-50%,-50%) scale(" + scale + ')"><div' + clip + ">" + avatarHtml(p) + "</div>" +
-            '<span class="tag">' + esc(p.name) + (seen && !p.isBot ? " 안 보임" : " " + hearts(p.hp)) + "</span></div>";
+            '<span class="tag">' + esc(p.name) + (seen && !p.isBot ? " 안 보임" : " " + hpTag(p.hp)) + "</span></div>";
         }).join("");
         markers.innerHTML = html;
         var cross = $("#crosshair");
@@ -2440,8 +2502,10 @@
           toast.textContent = G.message;
           toast.classList.toggle("hidden", !G.message);
         }
-        var myHearts = $("#my-hearts");
-        if (myHearts) myHearts.textContent = hearts(m.hp);
+        var bar = $("#my-hpbar");
+        if (bar) { bar.style.width = m.hp + "%"; bar.style.background = hpColor(m.hp); $("#my-hp").textContent = String(m.hp); }
+        $("#stage").classList.toggle("weak", m.hp > 0 && m.hp <= 30 && G.room.status === "playing");
+        if (gun3d) gun3d.look(G.offsetRight, G.pitch);
         updateCoverChip();
         var foesLeft = $("#foes-left");
         if (foesLeft) foesLeft.textContent = String(enemies().length);
@@ -2458,6 +2522,8 @@
             camVideo.setAttribute("muted", "");
             camVideo.setAttribute("aria-hidden", "true");
             camVideo.muted = true;
+            camVideo.addEventListener("resize", layoutStage);
+            camVideo.addEventListener("loadedmetadata", layoutStage);
           }
           if (camVideo.srcObject !== streamRef) camVideo.srcObject = streamRef;
           stage.insertBefore(camVideo, stage.firstChild);
@@ -2467,20 +2533,21 @@
           }
         }
         if (stage && aimReady()) {
-          if (G.reloading) gunNode().style.setProperty("--rd", (G.reloadAt - Date.now()) + "ms");
-          stage.insertBefore(gunNode(), $("#fx"));
+          placeGun();
         }
         if (stage) {
+          layoutStage();
           var drag = null;
+          var along = function (e) { var t = stageTurn(); return t > 0 ? e.clientY : t < 0 ? -e.clientY : e.clientX; }; /* 돌려 그린 화면에서의 좌우 */
           stage.addEventListener("pointerdown", function (e) {
             if (e.target.closest("button")) return;
-            drag = { x: e.clientX };
+            drag = { x: along(e) };
             try { stage.setPointerCapture(e.pointerId); } catch (err) {}
           });
           stage.addEventListener("pointermove", function (e) {
             if (!drag || G.compassOn) return;
-            var dx = e.clientX - drag.x;
-            drag = { x: e.clientX };
+            var dx = along(e) - drag.x;
+            drag = { x: along(e) };
             G.offsetRight = normDeg(G.offsetRight + dx * 0.4);
             updateStageHud();
           });
@@ -2504,11 +2571,13 @@
       /* 쏘기: 총구 빛 + 총 반동·총구 불꽃 + 십자선 벌어짐 + 화면 살짝 흔들림.
          쏜 직후 화면을 다시 그려도 새로 그린 요소에 걸리도록 다음 프레임에 붙인다 */
       function fxShot() {
+        if (gun3d) gun3d.fire(G.ammo <= 0);
         fxInsert('<div class="fx-muzzle-light" aria-hidden="true"></div>', 220);
         requestAnimationFrame(function () {
-          var gun = gunNode();
-          gun.style.setProperty("--fr", Math.floor(Math.random() * 360) + "deg");
-          restartAnim(gun, "fire", WEAPONS[G.weapon].kick + 10);
+          if (!gun3d) {
+            gunNode().style.setProperty("--fr", Math.floor(Math.random() * 360) + "deg");
+            restartAnim(gunNode(), "fire", WEAPONS[G.weapon].kick + 10);
+          }
           restartAnim($("#stage"), "shake", 200);
           restartAnim($("#crosshair"), "bloom", 90);
         });
@@ -2521,7 +2590,8 @@
         setTimeout(function () { el.classList.remove(cls); }, ms);
       }
       /* 명중: 조준점 둘레 X(히트 마커). 탈락시키면 크고 빨갛게 */
-      function fxHit(kill) {
+      function fxHit(kill, dmg) {
+        if (dmg) fxInsert('<div class="dmg' + (kill ? " kill" : "") + '" aria-hidden="true">-' + dmg + "</div>", 800);
         fxInsert('<div class="hitmarker' + (kill ? " kill" : "") + '" aria-hidden="true"><i></i><i></i><i></i><i></i></div>', 380);
       }
       function fxFlash() {
@@ -2577,15 +2647,12 @@
         if (action === "compass-off") { stopCompass(); renderRoom(); return; }
       }
 
-      /* 게임 중 폰을 세로↔가로로 돌리면 기준 방향을 다시 잡는다 */
-      window.addEventListener("orientationchange", function () {
-        if (G.screen === "room" && G.compassOn && G.arStage === "playing" && G.room && G.room.status === "playing") {
-          G.arStage = "calibrate";
-          G.message = "폰을 돌렸어요. 정면을 다시 맞춰 주세요";
-          renderRoom();
-        }
+      /* 폰을 돌리거나 주소창이 접히면 화면 크기를 다시 맞춘다. 카메라가 향한 방향은 폰을 어떻게 들어도 같아서 정면은 다시 맞추지 않는다 */
+      ["resize", "orientationchange"].forEach(function (n) {
+        window.addEventListener(n, function () { layoutStage(); if (G.screen === "room") updateStageHud(); setTimeout(layoutStage, 350); });
       });
       Sound.preload();
+      loadGun3d();
       /* 총 그림을 미리 받아 첫 판에서 늦게 뜨지 않게 한다 */
       WEAPON_ORDER.map(function (w) { return "gun_" + w; }).concat(["muzzle_flash", "btn_fire", "btn_fire_locked", "btn_reload", "btn_reload_locked"]).forEach(function (n) {
         new Image().src = "assets/" + n + ".webp";

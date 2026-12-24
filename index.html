@@ -46,6 +46,7 @@
       }
       /* 빠르게 두 번 눌러도 화면이 확대되지 않게 한다 */
       html, body, button, input { touch-action: manipulation; }
+      html, body { overscroll-behavior: none; }
       button, input { font: inherit; }
       button { min-height: 2.25rem; cursor: pointer; border: 0; color: inherit; background: none; }
       button:disabled { opacity: 0.5; cursor: default; }
@@ -658,7 +659,7 @@
       };
       MqttTransport.prototype.openSocket = function () {
         var self = this;
-        if (this.closed) return;
+        if (this.closed || this.ws) return;
         var ws;
         try { ws = new WebSocket(this.url, "mqtt"); } catch (e) { this.scheduleRetry(); return; }
         this.ws = ws;
@@ -666,6 +667,7 @@
         var opened = false;
         var openTimer = setTimeout(function () { if (!opened) { try { ws.close(); } catch (e) {} } }, 9000);
         ws.onopen = function () {
+          self.retryMs = 1000;
           opened = true; clearTimeout(openTimer);
           var vh = self.encStr("MQTT").concat([4, 0x02, 0, 30]);
           var body = vh.concat(self.encStr("artag-" + randId()));
@@ -847,6 +849,10 @@
       Bus.prototype.anyConnected = function () {
         return this.all.some(function (t) { return t.connected; });
       };
+      /* 화면이 꺼졌다 켜지면 통로가 죽어 있는 일이 많다. 새로 연다 */
+      Bus.prototype.kick = function () {
+        this.mqtts.forEach(function (t) { t.retryMs = 300; if (t.ws) { try { t.ws.close(); } catch (e) {} } else t.openSocket(); });
+      };
       Bus.prototype.mqttConnected = function () {
         return this.mqtts.some(function (t) { return t.connected; });
       };
@@ -896,6 +902,31 @@
       var WEAPON_ORDER = ["rifle", "pistol", "shotgun"];
       var savedWeapon = null;
       try { savedWeapon = localStorage.getItem("noliteo-weapon"); } catch (e) {}
+
+      /* 하던 판을 이 폰 안에만 적어 둔다. 화면이 저절로 꺼졌다 다시 열려도 이어서 하려고.
+         mark: on 쓰는 중 · hid 다른 앱을 보는 중 · bye 스스로 닫음. on인 채로 다시 열렸으면 폰이 힘들어 꺼진 것이다 */
+      var SAVE = "noliteo-play" + ((/[?&]n=(\w+)/.exec(location.search) || [])[1] || ""); /* n: 한 컴퓨터에서 여러 명을 시험할 때 */
+      function readSave() {
+        try {
+          var d = JSON.parse(localStorage.getItem(SAVE) || "null");
+          return d && d.id && d.code && Date.now() - d.at < 300000 ? d : null;
+        } catch (e) { return null; }
+      }
+      function writeSave(mark) {
+        if (G.screen !== "room" || G.joining || !G.room) return;
+        try {
+          localStorage.setItem(SAVE, JSON.stringify({ at: Date.now(), mark: mark || "on", id: G.myId, name: G.myName, host: G.isHost, code: G.room.code,
+            room: G.room, players: G.isHost ? G.players : [], events: G.isHost ? G.events.slice(-10) : [], seq: G.eventSeq }));
+          sessionStorage.setItem(SAVE, "1");
+        } catch (e) {}
+      }
+      function dropSave() { try { localStorage.removeItem(SAVE); sessionStorage.removeItem(SAVE); } catch (e) {} }
+      var saved = readSave(), sameTab = false, LIGHT = false;
+      try {
+        sameTab = sessionStorage.getItem(SAVE) === "1";
+        if (saved && saved.mark === "on") sessionStorage.setItem("noliteo-light", "1");
+        LIGHT = sessionStorage.getItem("noliteo-light") === "1";
+      } catch (e) {}
 
       var app = document.getElementById("app");
 
@@ -1225,6 +1256,10 @@
           G.players = msg.players || [];
           G.events = msg.events || [];
           G.hostLastSeen = Date.now();
+          if (!G.joining && !me() && G.room.status === "lobby" && Date.now() - (G.rejoinAt || 0) > 3000) {
+            G.rejoinAt = Date.now();
+            G.bus.send({ type: "join", player: { id: G.myId, name: G.myName, team: "none" } }, { mqttOnly: true });
+          }
           if (G.joining) {
             G.joining = false;
             G.joinFailed = false;
@@ -1434,6 +1469,29 @@
           sendJoin();
         });
       }
+      function resume(d) {
+        G.myId = d.id; G.myName = d.name;
+        G.resumed = d.mark === "on" ? "화면이 저절로 꺼졌다가 돌아왔어요. 벽 판정과 3D 총을 끈 가벼운 모드로 이어서 해요." : "하던 판을 이어서 해요.";
+        if (!d.host) { joinRoom(d.code, "none"); return; }
+        G.isHost = true;
+        G.joining = false;
+        G.room = d.room;
+        G.players = d.players;
+        G.players.forEach(function (p) { p.lastSeen = Date.now(); G.botLastShot[p.id] = Date.now(); });
+        G.events = d.events;
+        G.eventSeq = d.seq + 50; /* 적어 두지 못한 소식과 번호가 겹치지 않게 */
+        G.lastShotAt = {};
+        G.processedShots = {};
+        resetLocalPlay();
+        G.events.forEach(function (e) { G.seenEventIds[e.id] = 1; });
+        G.prevHp = me() ? me().hp : 100;
+        G.prevStatus = G.room.status;
+        G.screen = "room";
+        openBus(G.room.code);
+        hostBroadcast(false);
+        startRoomTimers();
+        renderRoom();
+      }
       function retryJoin() {
         if (!G.joining) return;
         openBus(G.joinCode);   /* 통로를 새로 열고 처음부터 다시 찾는다 */
@@ -1457,11 +1515,27 @@
       }
       function startRoomTimers() {
         clearTimers();
+        var tickAt = Date.now();
+        keepAwake();
+        every(2500, function () { writeSave(document.hidden ? "hid" : "on"); });
         if (G.isHost) {
           every(2500, function () { hostBroadcast(true); });       /* 상태 하트비트 (MQTT만) */
           every(700, hostBotTick);
           every(4000, function () {                                  /* 게스트 연결 표시 갱신 */
-            var now = Date.now(), changed = false;
+            var now = Date.now(), changed = false, slept = now - tickAt > 9000;
+            tickAt = now;
+            if (slept) G.players.forEach(function (p) { p.lastSeen = now; });
+            var gone = G.players.filter(function (p) { return !p.isBot && p.id !== G.myId && now - (p.lastSeen || 0) > 45000 && p.hp > 0; });
+            if (gone.length && G.room.status !== "finished") {
+              gone.forEach(function (p) {
+                if (G.room.status === "playing") p.hp = 0; /* 명단에는 남긴다. 돌아오면 다음 판부터 다시 한다 */
+                else G.players = G.players.filter(function (x) { return x !== p; });
+                hostAddEvent("📴 " + p.name + "님 연결이 끊겼어요", p.id, "info");
+              });
+              if (G.room.status === "playing") hostCheckWin();
+              hostBroadcast(false);
+              onStateChanged();
+            }
             G.players.forEach(function (p) {
               if (p.isBot || p.id === G.myId) return;
               var alive = now - (p.lastSeen || 0) < 14000;
@@ -1477,6 +1551,12 @@
         /* 연결 상태가 바뀌면 표시를 고친다(대기실은 안내 문구도 있어서 다시 그린다) */
         every(1500, function () {
           if (linkState() === G.shownLink) return;
+          if (!G.isHost && !G.joining && G.room && G.room.status !== "lobby") {
+            var lost = linkState() === "lost";
+            G.shownLink = linkState();
+            G.message = lost ? "📴 방장 폰이 잠깐 끊겼어요. 돌아오면 이어져요" : "다시 연결됐어요!";
+            renderRoom();
+          }
           if (G.room && G.room.status === "lobby" && !G.joining) renderRoom();
           else updateConnChip();
         });
@@ -1492,6 +1572,10 @@
           setTimeout(function () { bus.close(); }, 350);
           G.bus = null;
         }
+        dropSave();
+        saved = null;
+        if (awake) awake.release();
+        G.resumed = "";
         G.screen = "home";
         G.room = null;
         G.players = [];
@@ -1505,11 +1589,33 @@
         resetLocalPlay();
         renderHome(errorText || "");
       }
-      window.addEventListener("beforeunload", function () {
-        if (!G.bus) return;
-        if (G.isHost) G.bus.send({ type: "room-closed", hostId: G.myId });
-        else if (!G.joining) G.bus.send({ type: "leave", playerId: G.myId });
+      /* 화면이 닫히거나 새로 열려도 방을 없애지 않는다. 방장 폰이 새로 열렸다고 모두 쫓겨나면 안 된다. 나가기를 눌렀을 때만 알린다 */
+      window.addEventListener("pagehide", function () { writeSave("bye"); });
+      var hiddenAt = 0;
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) { hiddenAt = Date.now(); writeSave("hid"); return; }
+        writeSave("on");
+        if (G.screen !== "room") return;
+        keepAwake();
+        if (hiddenAt && Date.now() - hiddenAt > 3000 && G.bus) G.bus.kick();
+        if (G.cameraOn) {
+          var live = streamRef && streamRef.getVideoTracks().some(function (t) { return t.readyState === "live"; });
+          if (!live) startCamera().then(function () { G.playShown = ""; renderRoom(); });
+          else if (camVideo && camVideo.paused) { var p = camVideo.play(); if (p && p.catch) p.catch(function () {}); }
+        }
       });
+      /* 게임 중에는 화면이 저절로 꺼지지 않게 한다 */
+      var awake = null, awakeAsked = false;
+      function keepAwake() {
+        if (!navigator.wakeLock || awake || awakeAsked || document.hidden) return;
+        awakeAsked = true;
+        navigator.wakeLock.request("screen").then(function (l) {
+          awakeAsked = false;
+          if (G.screen !== "room") { l.release(); return; }
+          awake = l;
+          l.addEventListener("release", function () { awake = null; });
+        }).catch(function () { awakeAsked = false; });
+      }
 
       /* ---------- 방장 버튼 동작 ---------- */
       function teamCount(t) { return G.players.filter(function (p) { return p.team === t; }).length; }
@@ -1837,7 +1943,7 @@
 
       /* 벽과 사람 알아보기. 영상은 이 폰의 작업자(vision-worker.js)에만 넘기고 밖으로 보내지 않는다 */
       var Vision = (function () {
-        var worker = null, state = "off", pct = 0, enabled = true, busy = false, timer = null, frameId = 0;
+        var worker = null, state = "off", pct = 0, enabled = !LIGHT, busy = false, timer = null, frameId = 0;
         var has = { depth: false, person: false }, asked = { depth: false, person: false }, sent = null, last = null, sentAt = 0;
         function wants() {
           var m = me(), w = { depth: false, person: false };
@@ -1889,7 +1995,7 @@
               if (m.depth) checkWalls(last);
               updateStageHud();
             }
-            schedule(Math.max(60, Math.min(500, m.ms * 0.8)));
+            schedule(Math.max(180, Math.min(600, m.ms)));
           }
         }
         return {
@@ -2055,6 +2161,7 @@
           '<p class="lede">링크를 열어 바로 노는 웹게임이에요. 원을 그리고 둘러서서 가운데를 보고 서요. ' +
           "폰을 돌려 상대를 겨누고 쏘면, 그 방향에 있는 상대 한 명의 체력만 깎입니다. QR도 색깔 조끼도 필요 없어요.</p>" +
 
+          (saved ? '<section class="card"><button type="button" class="btn btn-accent btn-big" data-action="resume">▶ 하던 게임 이어 하기 (방 ' + esc(saved.code) + ")</button></section>" : "") +
           '<section class="card" aria-label="방 만들기와 참가">' +
             '<label class="field" for="player-name">내 이름</label>' +
             '<input class="text" id="player-name" maxlength="12" placeholder="예: 민준" autocomplete="off" value="' + esc(G.myName) + '">' +
@@ -2136,6 +2243,7 @@
           $("#create-mode-btn").textContent = (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기";
           return;
         }
+        if (action === "resume") { Sound.unlock(); resume(saved); return; }
         if (action === "create-duel") {
           if (!readName()) return;
           createRoom("duel", "none");
@@ -2253,7 +2361,10 @@
         var m = me();
         if (info.status !== "lobby") {
           /* 게임이 시작되면 방 정보·명단·게임 소식은 숨기고, 카메라 화면과 조작 단추만 보인다 */
-          app.innerHTML = playHtml(m);
+          var play = playHtml(m);
+          if (play === G.playShown && $("#stage")) { updateStageHud(); renderPlayControls(); return; }
+          G.playShown = play;
+          app.innerHTML = play;
           bindRoomActions();
           afterStageRender();
           return;
@@ -2336,6 +2447,7 @@
         if (G.arStage === "gate" && !finished) {
           html += '<div class="gate">' +
             '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
+            (G.resumed ? '<p class="note" role="status">' + esc(G.resumed) + "</p>" : "") +
             '<p class="desc"><strong>📱 폰을 가로로 들어 주세요.</strong> 상대 이름표가 실제 방향에 나타나요. <strong>창이 두 번 뜨면 둘 다 「허용」</strong>을 눌러 주세요(방향 센서, 카메라).</p>' +
             '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
             '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번 약 30MB를 받으니 와이파이를 켜 주세요.</p>' +
@@ -2419,7 +2531,7 @@
       var gunEl = null, gun3d = null;
       /* 3D 총은 뒤에서 받아 준비되면 바꿔 낀다. 못 쓰는 폰이면 그림 총(gunNode)을 그대로 쓴다 */
       function loadGun3d() {
-        if (/[?&]gun=2d/.test(location.search)) return;
+        if (LIGHT || /[?&]gun=2d/.test(location.search)) return;
         import("./gun3d.js").then(function (m) { return m.create(); }).then(function (g) {
           gun3d = g;
           g.canvas.addEventListener("webglcontextlost", function () { gun3d = null; if (g.canvas.parentNode) g.canvas.parentNode.removeChild(g.canvas); placeGun(); });
@@ -2669,7 +2781,20 @@
           }
           return;
         }
-        if (action === "leave") { leaveToHome(""); return; }
+        keepAwake();
+        if (action === "leave") {
+          var now = Date.now(), busyRoom = G.room && !G.joining && (G.room.status !== "lobby" || G.players.length > 1);
+          if (busyRoom && now - (G.leaveAt || 0) < 500) return; /* 빠르게 두 번 두드린 것은 한 번으로 본다 */
+          if (busyRoom && now - (G.leaveAt || 0) > 3500) {
+            G.leaveAt = now;
+            app.querySelectorAll('[data-action="leave"]').forEach(function (b) { b.textContent = G.isHost ? "모두 끝나요! 한 번 더 누르면 나가기" : "한 번 더 누르면 나가기"; });
+            setTimeout(function () { app.querySelectorAll('[data-action="leave"]').forEach(function (b) { if (G.room) b.textContent = "나가기"; }); }, 3500);
+            return;
+          }
+          G.leaveAt = 0;
+          leaveToHome("");
+          return;
+        }
         if (action === "retry-join") { retryJoin(); return; }
         if (action === "sound") { toggleSound(); return; }
         if (action === "sound-test") { soundTest(); return; }
@@ -2729,7 +2854,8 @@
         new Image().src = "assets/" + n + ".webp";
       });
 
-      renderHome("");
+      if (saved && sameTab) resume(saved);
+      else renderHome("");
     </script>
   </body>
 </html>

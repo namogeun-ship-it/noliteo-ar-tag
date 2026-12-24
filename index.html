@@ -164,6 +164,16 @@
       .enemy .avatar { width: 4rem; height: 4rem; font-size: 1.5rem; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); animation: bob 1.6s ease-in-out infinite; }
       .enemy.in-sight .avatar { box-shadow: 0 0 0 4px var(--danger); }
       .enemy .tag { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 0.25rem; white-space: nowrap; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
+      .enemy.far { opacity: 0.55; }
+      .at-gate #markers, .at-gate .crosshair { display: none; }
+      .enemy.walled { width: auto; height: auto; }
+      .enemy.walled .chip { display: block; white-space: nowrap; border-radius: 999px; background: rgb(0 0 0 / 0.5); color: #fff; padding: 0.15rem 0.55rem; font-size: 0.75rem; font-weight: 700; }
+      /* 카메라에 실제로 보이는 사람 둘레 */
+      .person-box { position: absolute; border: 3px solid rgb(255 255 255 / 0.85); border-radius: 0.6rem; box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.45); }
+      .person-box.in-sight { border-color: var(--danger); }
+      .person-box .tag { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 0.3rem; white-space: nowrap; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
+      .stage .cover { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 0.75rem); top: calc(env(safe-area-inset-top, 0px) + 11.7rem); z-index: 10; border: 0; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.35rem 0.7rem; font-size: 0.75rem; font-weight: 800; }
+      .stage .cover.on { background: #15803d; }
       .edge-tag { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
       .edge-tag.right { right: 0.5rem; }
       .edge-tag.left { left: 0.5rem; }
@@ -260,7 +270,7 @@
       .stage .hud .cap { display: block; font-size: 0.7rem; font-weight: 700; opacity: 0.8; }
       .stage .hud .hearts { display: block; font-size: 1.15rem; line-height: 1.25; }
       .stage .hud .num { display: block; font-family: var(--font-display); font-size: 1.45rem; line-height: 1.1; text-align: right; }
-      .stage .toast { position: absolute; z-index: 10; top: calc(env(safe-area-inset-top, 0px) + 11.8rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
+      .stage .toast { position: absolute; z-index: 10; top: calc(env(safe-area-inset-top, 0px) + 14.2rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; padding: 0.5rem 1rem; text-align: center; font-size: 0.875rem; font-weight: 700; margin: 0; }
 
       .fire-row { display: flex; align-items: stretch; gap: 0.5rem; margin-top: 0.75rem; }
       @media (orientation: landscape) {
@@ -271,6 +281,7 @@
         .stage .mute { right: calc(env(safe-area-inset-right, 0px) + 0.75rem); top: calc(env(safe-area-inset-top, 0px) + 0.6rem); }
         .stage .ammo { top: calc(env(safe-area-inset-top, 0px) + 3.6rem); }
         .stage .toast { top: calc(env(safe-area-inset-top, 0px) + 3.7rem); max-width: 50%; }
+        .stage .cover { top: calc(env(safe-area-inset-top, 0px) + 8rem); }
         .stage .finished { top: calc(env(safe-area-inset-top, 0px) + 3.6rem); left: 22%; right: 22%; }
         .stage .sim-tag { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 8.2rem); left: calc(env(safe-area-inset-left, 0px) + 0.75rem); }
         .gate { gap: 0.5rem; } .gate .title { font-size: 1.4rem; } .gate .title br { display: none; } .gate .start, .calib .start { padding: 0.7rem; font-size: 1.25rem; }
@@ -500,6 +511,12 @@
             } else play("reload_" + weapon, { gain: 1.8 });
           },
           dry: function () { play("shell", { gain: 0.45, rate: 1.6 }); },
+          thud: function (delayMs) {
+            var r = ready(); if (!r) return;
+            var t = r.ac.currentTime + (delayMs || 0) / 1000;
+            noiseBurst(r.ac, r.out, { at: t, dur: 0.2, gain: 0.55, fromHz: 1500, toHz: 160 });
+            tone(r.ac, r.out, { at: t, dur: 0.16, gain: 0.4, fromHz: 150, toHz: 60 });
+          },
           draw: function () { play("shell", { gain: 0.5, rate: 0.8 }); },
           /* 녹음 파일을 못 받았을 때만 쓰는 합성 총소리: 고역 '탁' + 폭발 잡음 + 저음 '쿵' + 짧은 잔향 꼬리. distant는 다른 사람이 쏜 소리(작고 먹먹하게) */
           synthShot: function (distant) {
@@ -845,6 +862,13 @@
       var DAMAGE = 25;
       /* 총은 생김새와 소리만 다르고 세기·탄환 수·장전 시간은 같다(판정은 방장이 그대로 맡는다) */
       var MAG = 6;
+      /* 카메라 화면 기준. 폰 뒤쪽 기본 카메라의 긴 변 화각을 약 64도로 본다(tan 32도) */
+      var TAN_LONG = 0.625;
+      var TARGET_ELEV = -5;      /* 봇이 서 있는 높이: 눈높이보다 5도 아래 */
+      var BOT_TOL = 5;           /* 카메라 화면에서 봇을 맞히는 좌우 폭(도) */
+      var PITCH_TOL = 14;        /* 위아래 폭(도) */
+      var CAMERA_H = 1.25;       /* 폰을 든 높이(m) */
+      var COVER_M = 2.4;         /* 봇 쪽으로 이 거리(m) 안에 막힌 것이 있으면 숨은 것으로 본다 */
       var RELOAD_MS = 1500;
       var WEAPONS = {
         rifle:   { name: "소총",   mx: 0.291, my: 0.372, kx: "2%",   ky: "2.4%", kr: "2.4deg", kick: 150, flash: "30%" },
@@ -883,6 +907,11 @@
         shownLink: "",
         /* 플레이 화면 로컬 상태 */
         offsetRight: 0,
+        pitch: 0,                /* 카메라가 위(+)·아래(-)를 본 각도 */
+        wall: {},                /* 내 화면에서 봇이 벽에 가린 정도 {botId: {at, vis, hidden, left, right}} */
+        coverKey: "",
+        cover: {},               /* 방장: 누가 어느 봇에게서 벽에 가려져 있나 {playerId: {at, bots}} */
+        coverSentAt: 0,
         message: "",
         cooldown: false,
         weapon: WEAPONS[savedWeapon] ? savedWeapon : "rifle",
@@ -931,9 +960,11 @@
       }
 
       /* ---------- 방장 로직 ---------- */
-      function hostAddEvent(text, actorId, kind, shotKey) {
+      function hostAddEvent(text, actorId, kind, shotKey, extra) {
         G.eventSeq += 1;
-        G.events.push({ id: G.eventSeq, text: text, actorId: actorId || null, kind: kind || "info", shotKey: shotKey || null });
+        var ev = { id: G.eventSeq, text: text, actorId: actorId || null, kind: kind || "info", shotKey: shotKey || null };
+        if (extra) { ev.reason = extra.reason; ev.targetId = extra.targetId; }
+        G.events.push(ev);
         if (G.events.length > 30) G.events = G.events.slice(-30);
       }
       function hostBroadcast(mqttOnly) {
@@ -976,8 +1007,10 @@
         hostCheckWin();
         return target.hp;
       }
-      /* 사격 판정. 반환: {hit, target} 또는 null(무효) */
-      function hostShoot(shooterId, aimDeg, shotKey) {
+      /* 사격 판정. 반환: {hit, target, reason} 또는 null(무효)
+         view는 쏜 폰의 카메라가 본 것: {ar, pitch, blocked:[벽에 가린 봇], see:조준점에 사람이 보이나(true·false·모름 null)}
+         카메라를 안 쓰거나 예전 판으로 들어온 폰이면 view가 없고, 방향만으로 판정한다 */
+      function hostShoot(shooterId, aimDeg, shotKey, view) {
         if (!G.room || G.room.status !== "playing") return null;
         /* 조준 각도가 숫자가 아니면(깨진 메시지 등) 판정하지 않는다 */
         if (typeof aimDeg !== "number" || !isFinite(aimDeg)) return null;
@@ -989,19 +1022,38 @@
         if (now - (G.lastShotAt[shooterId] || 0) < COOLDOWN_MS) return null;
         G.lastShotAt[shooterId] = now;
         if (shotKey) G.processedShots[shotKey] = 1;
-        var best = null, bestDiff = Infinity;
+        var v = view && typeof view === "object" && view.ar === true ? view : null;
+        var blocked = v && Array.isArray(v.blocked) ? v.blocked : [];
+        var duel = G.room.mode === "duel";
+        var best = null, bestRank = Infinity, reason = null;
         G.players.forEach(function (p) {
           if (p.hp <= 0 || !isEnemy(shooter, p)) return;
           var diff = Math.abs(normDeg(aimDeg - bearingDeg(shooter, p)));
-          if (diff < bestDiff) { bestDiff = diff; best = p; }
+          var tol = duel ? 18 : 14;
+          if (v && p.isBot) {
+            tol = BOT_TOL;
+            if (typeof v.pitch === "number" && Math.abs(v.pitch - TARGET_ELEV) > PITCH_TOL) return;
+            if (diff <= tol && blocked.indexOf(p.id) >= 0) { reason = "wall"; return; }
+          } else if (v && v.see === true) {
+            tol = duel ? 75 : 30; /* 조준점에 사람이 보인다. 서로 움직여 방향이 어긋났어도 맞은 것으로 친다 */
+          } else if (v && v.see === false) {
+            if (diff <= tol) reason = reason || "unseen"; /* 방향은 맞지만 가려져 안 보인다 */
+            return;
+          }
+          if (diff <= tol && diff / tol < bestRank) { bestRank = diff / tol; best = p; }
         });
-        var tolerance = G.room.mode === "duel" ? 18 : 14;
-        if (best && bestDiff <= tolerance) {
+        if (best) {
           var hp = hostApplyDamage(shooter, best, shotKey);
           return { hit: true, target: best, hp: hp };
         }
-        hostAddEvent("💨 " + shooter.name + "의 사격이 빗나갔어요", shooter.id, "miss", shotKey);
-        return { hit: false, target: null };
+        hostAddEvent(reason === "wall" ? "🧱 " + shooter.name + "의 사격이 벽에 맞았어요" : "💨 " + shooter.name + "의 사격이 빗나갔어요",
+          shooter.id, "miss", shotKey, { reason: reason });
+        return { hit: false, target: null, reason: reason };
+      }
+      /* 카메라로 벽이 확인된 사람은 그 봇이 못 맞힌다. 벽을 보고 있지 않으면 가려진 것으로 치지 않는다 */
+      function isCovered(playerId, botId) {
+        var c = G.cover[playerId];
+        return !!(c && Date.now() - c.at < 2000 && c.bots.indexOf(botId) >= 0);
       }
       function hostBeginRound(eventText) {
         var players = sortedPlayers();
@@ -1047,7 +1099,8 @@
           });
           if (!targets.length) return;
           var target = targets[Math.floor(Math.random() * targets.length)];
-          if (Math.random() < 0.55) hostApplyDamage(bot, target, null);
+          if (isCovered(target.id, bot.id)) hostAddEvent("🧱 " + bot.name + "의 사격이 벽에 막혔어요", bot.id, "block", null, { targetId: target.id });
+          else if (Math.random() < 0.55) hostApplyDamage(bot, target, null);
           else hostAddEvent("💨 " + bot.name + "의 사격이 빗나갔어요", bot.id, "miss");
           changed = true;
         });
@@ -1091,8 +1144,12 @@
         if (msg.type === "join") { hostHandleJoin(msg); return; }
         if (msg.type === "add-bot") { hostAddBot(); return; }
         if (msg.type === "shoot") {
-          var r = hostShoot(msg.playerId, msg.aimDeg, msg.shotKey);
+          var r = hostShoot(msg.playerId, msg.aimDeg, msg.shotKey, msg.view);
           if (r) { hostBroadcast(false); onStateChanged(); }
+          return;
+        }
+        if (msg.type === "cover") {
+          if (typeof msg.playerId === "string" && Array.isArray(msg.bots)) G.cover[msg.playerId] = { at: Date.now(), bots: msg.bots.slice(0, 8) };
           return;
         }
         if (msg.type === "ping") {
@@ -1188,6 +1245,11 @@
         fresh.forEach(function (e) {
           if (e.actorId && e.actorId !== G.myId) {
             if (e.kind === "miss") { Sound.shot(true); Sound.whizz(160); }
+            else if (e.kind === "block") {
+              Sound.shot(true);
+              Sound.thud(140);
+              if (e.targetId === G.myId) G.message = "🧱 벽이 막아 줬어요!";
+            }
             else if (e.kind === "hit") { Sound.shot(true); }
           }
           if (G.pendingShot && e.shotKey === G.pendingShot.key) {
@@ -1200,8 +1262,8 @@
               if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
               G.message = e.text.replace(/^[^ ]+ /, "");
             } else {
-              Sound.whizz(120);
-              G.message = "빗나갔어요!";
+              if (e.reason === "wall") Sound.thud(60); else Sound.whizz(120);
+              G.message = missText(e.reason);
             }
           }
         });
@@ -1228,6 +1290,7 @@
           }
         }
         if (G.room) G.prevStatus = G.room.status;
+        if (G.cameraOn) Vision.start();
         if (G.screen === "room") renderRoom();
       }
       function startCountdown() {
@@ -1263,6 +1326,8 @@
         G.compassError = "";
         G.countdown = null;
         G.pendingShot = null;
+        G.cover = {};
+        G.wall = {};
         G.seenEventIds = {};
         G.prevHp = null;
         G.prevStatus = null;
@@ -1486,6 +1551,9 @@
         if (!m) return [];
         return G.players.filter(function (p) { return p.hp > 0 && isEnemy(m, p); });
       }
+      function missText(reason) {
+        return reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "빗나갔어요!";
+      }
       function refillAmmo() {
         clearTimeout(G.reloadTimer);
         G.reloadTimer = null;
@@ -1535,8 +1603,9 @@
           renderPlayControls();
         }, 750);
         var aim = aimDeg();
+        var view = shotView();
         if (G.isHost) {
-          var r = hostShoot(G.myId, aim, null);
+          var r = hostShoot(G.myId, aim, null, view);
           if (r) {
             if (r.hit) {
               fxHit(r.hp === 0);
@@ -1544,8 +1613,8 @@
               if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
               G.message = r.hp === 0 ? r.target.name + " 탈락!" : r.target.name + " 명중! 남은 하트 " + Math.ceil(r.hp / 25) + "개";
             } else {
-              Sound.whizz(120);
-              G.message = "빗나갔어요!";
+              if (r.reason === "wall") Sound.thud(60); else Sound.whizz(120);
+              G.message = missText(r.reason);
               if (navigator.vibrate) navigator.vibrate(30);
             }
             hostBroadcast(false);
@@ -1556,7 +1625,7 @@
           var pending = { key: key, aimDeg: aim, retries: 0, timer: null };
           G.pendingShot = pending;
           var send = function () {
-            if (G.bus) G.bus.send({ type: "shoot", playerId: G.myId, aimDeg: aim, shotKey: key });
+            if (G.bus) G.bus.send({ type: "shoot", playerId: G.myId, aimDeg: aim, shotKey: key, view: view });
           };
           send();
           var retry = function () {
@@ -1618,6 +1687,7 @@
           if (camVideo.parentNode) camVideo.parentNode.removeChild(camVideo);
         }
         G.cameraOn = false;
+        Vision.stop();
       }
       /* 뒤쪽 카메라가 실제로 향한 수평 방향(도, 시계 방향이 +). 폰을 세우거나 가로로 눕혀도 같은 값이 나온다.
          예전처럼 alpha만 쓰면 폰을 세워 들 때(beta 90도 근처)와 가로로 들 때 값이 튄다.
@@ -1646,6 +1716,10 @@
               if (e.alpha != null && e.beta != null && e.gamma != null) heading = cameraHeading(e.alpha, e.beta, e.gamma);
               else if (typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
               if (heading == null) return;
+              if (e.beta != null && e.gamma != null) {
+                var up = Math.asin(Math.max(-1, Math.min(1, -Math.cos(e.beta * Math.PI / 180) * Math.cos(e.gamma * Math.PI / 180)))) * 180 / Math.PI;
+                G.pitch += (up - G.pitch) * 0.35;
+              }
               headingRef = heading;
               if (calibRef == null) calibRef = heading;
               var target = normDeg(heading - calibRef);
@@ -1679,6 +1753,170 @@
         if (compassHandler) window.removeEventListener("deviceorientation", compassHandler);
         G.compassOn = false;
       }
+      /* 카메라 화면이 실제로 보여 주는 각도. tx·ty는 영상 전체의 반쪽 tan, fx·fy는 그중 화면에 보이는 비율(화면을 꽉 채우느라 잘린다) */
+      function viewGeom() {
+        if (!G.cameraOn || G.arStage !== "playing" || !camVideo || !camVideo.videoWidth) return null;
+        var stage = $("#stage");
+        if (!stage || !stage.clientWidth) return null;
+        var sw = stage.clientWidth, sh = stage.clientHeight, vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+        var k = Math.max(sw / vw, sh / vh), L = Math.max(vw, vh);
+        var g = { sw: sw, sh: sh, tx: TAN_LONG * vw / L, ty: TAN_LONG * vh / L, fx: sw / (vw * k), fy: sh / (vh * k) };
+        g.halfX = deg(Math.atan(g.tx * g.fx));
+        return g;
+      }
+      function deg(r) { return r * 180 / Math.PI; }
+      function tanD(d) { return Math.tan(d * Math.PI / 180); }
+
+      /* 벽과 사람 알아보기. 영상은 이 폰의 작업자(vision-worker.js)에만 넘기고 밖으로 보내지 않는다 */
+      var Vision = (function () {
+        var worker = null, state = "off", pct = 0, enabled = true, busy = false, timer = null, frameId = 0;
+        var has = { depth: false, person: false }, asked = { depth: false, person: false }, sent = null, last = null, sentAt = 0;
+        function wants() {
+          var m = me(), w = { depth: false, person: false };
+          if (m) G.players.forEach(function (p) { if (isEnemy(m, p)) w[p.isBot ? "depth" : "person"] = true; });
+          return w;
+        }
+        function start() {
+          if (!enabled || !G.cameraOn) return;
+          if (!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) { state = "fail"; return; }
+          var w = wants();
+          if (!w.depth && !w.person) return;
+          if (!worker) {
+            try { worker = new Worker("vision-worker.js", { type: "module" }); } catch (e) { state = "fail"; return; }
+            worker.onmessage = onMessage;
+            worker.onerror = function () { state = "fail"; busy = false; };
+          }
+          if ((w.depth && !asked.depth) || (w.person && !asked.person)) {
+            asked = { depth: asked.depth || w.depth, person: asked.person || w.person };
+            state = "loading"; pct = 0;
+            worker.postMessage({ type: "init", depth: asked.depth, person: asked.person, cpu: /[?&]cpu=1/.test(location.search) }); /* cpu=1: 그래픽 가속이 없는 폰처럼 시험 */
+          } else if (state === "off") state = has.depth || has.person ? "on" : "fail";
+          schedule(100);
+        }
+        function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
+        function tick() {
+          if (!enabled || !G.cameraOn || state === "off" || state === "fail") return;
+          if (state === "loading" || (busy && Date.now() - sentAt < 6000) || !camVideo || camVideo.readyState < 2 || G.arStage !== "playing") { schedule(250); return; }
+          busy = true; sentAt = Date.now();
+          createImageBitmap(camVideo).then(function (bmp) {
+            frameId += 1;
+            sent = { id: frameId, at: Date.now(), aim: aimDeg(), pitch: G.pitch };
+            var w = wants();
+            worker.postMessage({ type: "frame", id: frameId, bitmap: bmp, depth: w.depth && has.depth, person: w.person && has.person }, [bmp]);
+          }).catch(function () { busy = false; schedule(400); });
+        }
+        function onMessage(ev) {
+          var m = ev.data;
+          if (m.type === "progress") { pct = m.pct; updateCoverChip(); return; }
+          if (m.type === "note") { if (window.console) console.warn("vision", m.text); return; }
+          if (m.type === "ready") {
+            has = { depth: m.depth, person: m.person };
+            state = has.depth || has.person ? "on" : "fail";
+            updateCoverChip(); schedule(50); return;
+          }
+          if (m.type === "result") {
+            busy = false;
+            if (sent && m.id === sent.id) {
+              last = { at: sent.at, aim: sent.aim, pitch: sent.pitch, depth: m.depth, persons: m.persons, ms: m.ms };
+              if (m.depth) checkWalls(last);
+              updateStageHud();
+            }
+            schedule(Math.max(60, Math.min(500, m.ms * 0.8)));
+          }
+        }
+        return {
+          start: start,
+          stop: function () { clearTimeout(timer); busy = false; last = null; G.wall = {}; if (state === "on") state = "off"; },
+          toggle: function () {
+            enabled = !enabled;
+            if (enabled) { if (state === "off" || state === "on") state = has.depth || has.person ? "on" : "off"; start(); schedule(50); }
+            else { clearTimeout(timer); last = null; G.wall = {}; sendCover([]); }
+          },
+          info: function () { return { state: state, pct: pct, enabled: enabled, depth: has.depth, person: has.person, last: last }; },
+          persons: function () { return enabled && has.person && last && last.persons && Date.now() - last.at < 1200 ? last : null; }
+        };
+      })();
+
+      /* 봇이 서 있는 방향의 화면 점들이 얼마나 가까운지 본다.
+         거리 추정은 비율만 알려 주므로, 화면 맨 아래 바닥(폰 높이와 기울기로 거리를 안다)을 자로 삼아 미터로 바꾼다 */
+      function checkWalls(r) {
+        var g = viewGeom(), m = me(), D = r.depth;
+        if (!g || !m || !D) return;
+        var at = function (u, v) {
+          var x = Math.max(0, Math.min(D.w - 1, Math.round(u * D.w - 0.5))), y = Math.max(0, Math.min(D.h - 1, Math.round(v * D.h - 0.5)));
+          return D.data[y * D.w + x];
+        };
+        var mid = function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+        var floor = [];
+        for (var u = 0.3; u <= 0.7; u += 0.04) for (var v = 0.94; v < 1; v += 0.02) floor.push(at(u, v));
+        var near = mid(floor), off = Math.atan(g.ty * 0.94), below = deg(off) - r.pitch;
+        var usable = below >= 8 && near > 0.3;
+        var floorZ = usable ? CAMERA_H / Math.sin(below * Math.PI / 180) * Math.cos(off) : 0;
+        var hidden = [];
+        enemies().forEach(function (p) {
+          if (!p.isBot) return;
+          var rel = normDeg(r.aim - bearingDeg(m, p));
+          var cu = 0.5 + tanD(Math.max(-80, Math.min(80, rel))) / g.tx / 2;
+          var cv = 0.5 + tanD(r.pitch - TARGET_ELEV) / g.ty / 2;
+          if (!usable || Math.abs(rel) > 75 || cu < 0.02 || cu > 0.98) { delete G.wall[p.id]; return; }
+          cv = Math.max(0.08, Math.min(0.9, cv));
+          var hw = 32 / (g.sw / g.fx), hh = 32 / (g.sh / g.fy), wall = [];
+          for (var i = 0; i < 9; i++) {
+            var col = [];
+            for (var j = -2; j <= 2; j++) col.push(at(cu + (i - 4) / 4 * hw, cv + j / 2 * hh));
+            wall.push(floorZ * near / Math.max(0.05, mid(col)) < COVER_M);
+          }
+          var l = 0, rr = 0;
+          while (l < 9 && wall[l]) l++;
+          while (rr < 9 - l && wall[8 - rr]) rr++;
+          var open = wall.filter(function (w) { return !w; }).length / 9;
+          var old = G.wall[p.id];
+          var vis = old && r.at - old.at < 1500 ? old.vis * 0.4 + open * 0.6 : open;
+          var hid = old && old.hidden ? vis < 0.5 : vis < 0.3;
+          G.wall[p.id] = { at: r.at, vis: vis, hidden: hid, left: l / 9, right: rr / 9 };
+          if (hid) hidden.push(p.id);
+        });
+        sendCover(hidden);
+      }
+      function wallOf(id) {
+        var w = G.wall[id];
+        return w && Date.now() - w.at < 1800 ? w : null;
+      }
+      function sendCover(bots) {
+        var now = Date.now();
+        if (G.isHost) { G.cover[G.myId] = { at: now, bots: bots }; return; }
+        var key = bots.join(",");
+        if (key === G.coverKey && (!bots.length || now - G.coverSentAt < 700)) return;
+        G.coverKey = key; G.coverSentAt = now;
+        if (G.bus) G.bus.send({ type: "cover", playerId: G.myId, bots: bots }, { mqttOnly: true });
+      }
+      /* 조준점에 사람이 있나. 모르면 null */
+      function seePerson() {
+        var r = Vision.persons();
+        if (!r) return null;
+        return r.persons.some(function (b) {
+          var mx = Math.max(0.03, (b[2] - b[0]) * 0.35), my = Math.max(0.05, (b[3] - b[1]) * 0.25);
+          return 0.5 >= b[0] - mx && 0.5 <= b[2] + mx && 0.5 >= b[1] - my && 0.5 <= b[3] + my;
+        });
+      }
+      function shotView() {
+        if (!viewGeom()) return null;
+        return { ar: true, pitch: Math.round(G.pitch), see: seePerson(),
+          blocked: enemies().filter(function (p) { var w = p.isBot && wallOf(p.id); return w && w.hidden; }).map(function (p) { return p.id; }) };
+      }
+      function updateCoverChip() {
+        var chip = $("#cover-chip");
+        if (!chip) return;
+        var v = Vision.info(), bots = enemies().some(function (p) { return p.isBot; });
+        var hid = enemies().filter(function (p) { var w = p.isBot && wallOf(p.id); return w && w.hidden; }).length;
+        chip.classList.toggle("hidden", !viewGeom() || (v.enabled && v.state === "off"));
+        chip.classList.toggle("on", v.enabled && hid > 0);
+        chip.textContent = !v.enabled ? "🧱 벽 인식 꺼짐"
+          : v.state === "loading" ? "🧱 벽 인식 준비 " + v.pct + "%"
+          : v.state === "fail" ? "🧱 이 폰은 벽 인식이 안 돼요"
+          : hid ? "🧱 벽 뒤에 숨었어요"
+          : bots ? "🧱 벽 인식 켜짐" : "👤 사람 인식 켜짐";
+      }
       function startAr() {
         Sound.unlock();
         G.arBusy = true;
@@ -1688,6 +1926,7 @@
             G.arBusy = false;
             /* 정면을 맞춰야만 시작한다. 방향 센서를 못 쓰면 드래그로 넘어가지 않고 첫 화면에 남아 이유를 보여 준다 */
             G.arStage = compass ? "calibrate" : "gate";
+            if (cam && compass) Vision.start();
             G.message = "";
             renderRoom();
           });
@@ -2001,7 +2240,7 @@
         var errors = (G.cameraError ? '<p class="err" role="alert">' + esc(G.cameraError) + "</p>" : "") +
           (G.compassError ? '<p class="err" role="alert">' + esc(G.compassError) + "</p>" : "");
 
-        var html = '<div class="stage' + (simBg ? " sim-bg" : "") + '" id="stage" role="application" aria-label="조준 화면. 좌우로 드래그해 조준합니다">';
+        var html = '<div class="stage' + (simBg ? " sim-bg" : "") + (G.arStage === "gate" && !finished ? " at-gate" : "") + '" id="stage" role="application" aria-label="조준 화면. 좌우로 드래그해 조준합니다">';
         /* 카메라 영상(video)은 afterStageRender에서 이 화면 맨 앞에 끼운다 */
         if (simBg) {
           html += '<div class="sim-sun" aria-hidden="true"></div><div class="sim-ground" aria-hidden="true"></div>' +
@@ -2017,6 +2256,7 @@
             '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
             '<p class="desc">실제 놀이터가 화면에 뜨고, 상대 이름표가 그 방향에 나타나요. 카메라와 방향 센서 권한을 허용해 주세요.</p>' +
             '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
+            '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번만 약 30MB를 내려받으니 와이파이에서 켜 주세요.</p>' +
             errors +
             '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">" +
               (G.arBusy ? "켜는 중…" : "📷 AR로 시작하기") + "</button>" +
@@ -2078,6 +2318,7 @@
         /* 손에 든 총과 쏘기 단추는 정면을 맞춘 뒤에만 보인다 */
         if (ready) {
           html += '<div class="ammo" id="ammo"><span class="cap" id="ammo-cap"></span><div class="row"><span class="n" id="ammo-n"></span><span class="max">/ ' + MAG + '</span></div><div class="bar"><i></i></div></div>' +
+            '<button type="button" class="cover hidden" id="cover-chip" data-action="cover"></button>' +
             '<div class="aim-pad">' +
               '<button type="button" class="swap-btn" id="swap-btn" data-action="swap">🔄 총 바꾸기</button>' +
               '<button type="button" data-action="aim-left" aria-label="왼쪽으로 조준">◀</button>' +
@@ -2140,24 +2381,56 @@
         if (!markers || !G.room) return;
         var m = me();
         if (!m) return;
-        var tolerance = G.room.mode === "duel" ? 18 : 14;
         var aim = aimDeg();
         var anyInSight = false;
+        var duel = G.room.mode === "duel";
+        var g = viewGeom();
+        /* 카메라를 켜면 실제 화각대로 그려서 표시가 진짜 그 자리에 붙어 있게 한다. 시험 화면은 넓게(58도) 보여 준다 */
+        var half = g ? g.halfX : 58;
+        var seen = g ? Vision.persons() : null, used = {};
+        var slide = seen ? tanD(Math.max(-60, Math.min(60, normDeg(aim - seen.aim)))) / g.tx / 2 : 0;
+        var pickBox = function (p, rel) {
+          var best = -1, score = Infinity;
+          seen.persons.forEach(function (b, i) {
+            if (used[i]) return;
+            var c = (b[0] + b[2]) / 2 + slide, off = Math.abs(deg(Math.atan((c - 0.5) * 2 * g.tx)) - rel);
+            if (!duel && off > 22) return;
+            var s = duel ? -(b[2] - b[0]) * (b[3] - b[1]) : off;
+            if (s < score) { score = s; best = i; }
+          });
+          if (best >= 0) used[best] = 1;
+          return best >= 0 ? seen.persons[best] : null;
+        };
         var html = enemies().map(function (p) {
           var relRight = normDeg(aim - bearingDeg(m, p));
-          if (Math.abs(relRight) > 58) {
+          var box = seen && !p.isBot ? pickBox(p, relRight) : null;
+          if (box) {
+            var pct = function (u, f) { return 50 + (u - 0.5) / f * 100; };
+            var hit = seePerson() === true && 0.5 >= box[0] - 0.05 && 0.5 <= box[2] + 0.05;
+            if (hit) anyInSight = true;
+            var x0 = pct(box[0] + slide, g.fx), y0 = pct(box[1], g.fy);
+            return '<div class="person-box' + (hit ? " in-sight" : "") + '" style="left:' + x0 + "%;top:" + y0 + "%;width:" +
+              (box[2] - box[0]) / g.fx * 100 + "%;height:" + (box[3] - box[1]) / g.fy * 100 + '%"><span class="tag">' + esc(p.name) + " " + hearts(p.hp) + "</span></div>";
+          }
+          if (Math.abs(relRight) > half * 1.04) {
             var onRight = relRight > 0;
             return '<div class="edge-tag ' + (onRight ? "right" : "left") + '" aria-hidden="true">' +
               (onRight ? esc(p.name) + " ▶" : "◀ " + esc(p.name)) + "</div>";
           }
-          var x = 50 + (relRight / 58) * 50;
-          var scale = 1 - Math.abs(relRight) / 160;
-          var inSight = Math.abs(relRight) <= tolerance;
+          var x = g ? 50 + tanD(relRight) / (g.tx * g.fx) * 50 : 50 + (relRight / 58) * 50;
+          var y = g ? Math.max(14, Math.min(80, 50 + tanD(G.pitch - TARGET_ELEV) / (g.ty * g.fy) * 50)) : 50;
+          var wall = g && p.isBot ? wallOf(p.id) : null;
+          if (wall && wall.hidden) {
+            return '<div class="enemy walled" style="left:' + x + "%;top:" + y + '%;transform:translate(-50%,-50%)"><span class="chip">🧱 ' + esc(p.name) + " 가려짐</span></div>";
+          }
+          var scale = g ? 1 : 1 - Math.abs(relRight) / 160;
+          var inSight = g && p.isBot ? Math.abs(relRight) <= BOT_TOL && Math.abs(G.pitch - TARGET_ELEV) <= PITCH_TOL
+            : seen ? false : Math.abs(relRight) <= (duel ? 18 : 14);
           if (inSight) anyInSight = true;
-          return '<div class="enemy' + (inSight ? " in-sight" : "") + '" style="left:' + x +
-            "%;transform:translate(-50%,-50%) scale(" + scale + ')">' +
-            avatarHtml(p) +
-            '<span class="tag">' + esc(p.name) + " " + hearts(p.hp) + "</span></div>";
+          var clip = wall && (wall.left || wall.right) ? ' style="clip-path:inset(-15% ' + (wall.right ? wall.right * 100 : -15) + "% -15% " + (wall.left ? wall.left * 100 : -15) + '%)"' : "";
+          return '<div class="enemy' + (inSight ? " in-sight" : "") + (seen && !p.isBot ? " far" : "") + '" style="left:' + x + "%;top:" + y +
+            "%;transform:translate(-50%,-50%) scale(" + scale + ')"><div' + clip + ">" + avatarHtml(p) + "</div>" +
+            '<span class="tag">' + esc(p.name) + (seen && !p.isBot ? " 안 보임" : " " + hearts(p.hp)) + "</span></div>";
         }).join("");
         markers.innerHTML = html;
         var cross = $("#crosshair");
@@ -2169,6 +2442,7 @@
         }
         var myHearts = $("#my-hearts");
         if (myHearts) myHearts.textContent = hearts(m.hp);
+        updateCoverChip();
         var foesLeft = $("#foes-left");
         if (foesLeft) foesLeft.textContent = String(enemies().length);
         renderPlayControls();
@@ -2276,6 +2550,7 @@
         if (action === "fire") { fire(); return; }
         if (action === "reload") { Sound.unlock(); reload(); return; }
         if (action === "swap") { swapWeapon(); return; }
+        if (action === "cover") { Vision.toggle(); updateStageHud(); return; }
         if (action === "aim-left") { G.offsetRight = normDeg(G.offsetRight - 15); updateStageHud(); return; }
         if (action === "aim-right") { G.offsetRight = normDeg(G.offsetRight + 15); updateStageHud(); return; }
         if (action === "start-ar") { startAr(); return; }

@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>놀이터 AR 태그 웹게임</title>
@@ -44,6 +44,8 @@
         font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
         padding-bottom: max(var(--sb), var(--bottom-padding, 0px));
       }
+      /* 빠르게 두 번 눌러도 화면이 확대되지 않게 한다 */
+      html, body, button, input { touch-action: manipulation; }
       button, input { font: inherit; }
       button { min-height: 2.25rem; cursor: pointer; border: 0; color: inherit; background: none; }
       button:disabled { opacity: 0.5; cursor: default; }
@@ -127,6 +129,11 @@
       .players li { display: flex; align-items: center; gap: 0.75rem; border-radius: 1rem; background: var(--surface); padding: 0.75rem 1rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
       .players .avatar { width: 2.5rem; height: 2.5rem; }
       .players .who { flex: 1; min-width: 0; }
+      .players .moves { display: flex; gap: 0.35rem; }
+      .players .moves .team-btn { min-height: 2.75rem; padding: 0 0.7rem; font-size: 0.85rem; }
+      .pick-team { margin-top: 1rem; border-radius: 1rem; background: var(--surface); padding: 0.9rem 1rem 1rem; }
+      .pick-team h2 { margin: 0 0 0.6rem; font-size: 1rem; text-align: center; }
+      .pick-team .team-btn { min-height: 3.25rem; }
       .players .who .name { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .players .who .sub { font-size: 0.75rem; color: var(--dim); }
       .hp { width: 7rem; flex: none; }
@@ -147,15 +154,15 @@
       /* 게임이 시작되면 조준 화면이 폰 화면 전체를 덮고, 바탕은 카메라 영상만 보인다 */
       :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
       /* 게임 화면은 늘 가로다. 폰 화면이 세로로 잠겨 있으면 화면 내용을 옆으로 돌려 그린다(크기는 layoutStage가 넣는다) */
-      .stage.turn { right: auto; bottom: auto; transform: translate(-50%, -50%) rotate(90deg); --sl: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-left, 0px); }
-      .stage.turn.rev { transform: translate(-50%, -50%) rotate(-90deg); --sl: env(safe-area-inset-bottom, 0px); --sr: env(safe-area-inset-top, 0px); --st: env(safe-area-inset-left, 0px); --sb: env(safe-area-inset-right, 0px); }
-      .stage.boxed { bottom: auto; right: auto; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax #000; }
+      .stage.turn { --turn: 90deg; --sl: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-left, 0px); }
+      .stage.turn.rev { --turn: -90deg; --sl: env(safe-area-inset-bottom, 0px); --sr: env(safe-area-inset-top, 0px); --st: env(safe-area-inset-left, 0px); --sb: env(safe-area-inset-right, 0px); }
+      .stage.boxed { box-shadow: 0 0 0 100vmax #000; }
       /* 카메라 영상은 폰에 붙어 있으므로, 화면을 돌린 만큼 되돌려 놓는다 */
       .stage video.back { inset: auto; left: 50%; top: 50%; width: var(--sh); height: var(--sw); transform: translate(-50%, -50%) rotate(-90deg); }
       .stage.rev video.back { transform: translate(-50%, -50%) rotate(90deg); }
       .stage .gun3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
       .stage {
-        position: fixed; inset: 0; z-index: 40; overflow: hidden;
+        position: fixed; left: 50%; top: 50%; width: 100%; height: 100%; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) scale(var(--unzoom, 1)); z-index: 40; overflow: hidden;
         touch-action: none; user-select: none; -webkit-user-select: none;
         background: #000;
       }
@@ -952,7 +959,9 @@
         return null;
       }
       function sortedPlayers() {
-        return G.players.slice().sort(function (a, b) { return a.slot - b.slot; });
+        /* 팀전은 같은 팀끼리 이웃해 선다. 1대3이면 혼자인 사람의 맞은편에 셋이 나란히 온다 */
+        var byTeam = G.room && G.room.mode === "team", side = { red: 0, blue: 1, none: 2 };
+        return G.players.slice().sort(function (a, b) { return (byTeam ? side[a.team] - side[b.team] : 0) || a.slot - b.slot; });
       }
       function isEnemy(a, b) {
         if (a.id === b.id) return false;
@@ -1084,6 +1093,7 @@
       function hostCanStart() {
         if (G.players.length < 2) return "최소 2명이 필요해요. 친구를 부르거나 봇을 추가해 보세요.";
         if (G.room.mode === "team") {
+          if (teamCount("none")) return "아직 팀을 고르지 않은 사람이 있어요.";
           var hasRed = G.players.some(function (p) { return p.team === "red"; });
           var hasBlue = G.players.some(function (p) { return p.team === "blue"; });
           if (!hasRed || !hasBlue) return "양쪽 팀에 최소 1명씩 필요해요.";
@@ -1143,7 +1153,7 @@
         var slot = 0;
         while (used[slot]) slot++;
         var team = "none";
-        if (G.room.mode === "team") team = (p.team === "red" || p.team === "blue") ? p.team : "blue";
+        /* 팀전은 팀 없이 들어와 대기실에서 고른다 */
         G.players.push({
           id: p.id, name: String(p.name).slice(0, 12), team: team, slot: slot,
           angleDeg: 0, hp: 100, isBot: false, isHost: false, connected: true, lastSeen: Date.now()
@@ -1155,7 +1165,8 @@
       function hostHandleMessage(msg) {
         if (msg.type !== "state") G.lastGuestMsgAt = Date.now();
         if (msg.type === "join") { hostHandleJoin(msg); return; }
-        if (msg.type === "add-bot") { hostAddBot(); return; }
+        if (msg.type === "add-bot") { hostAddBot(msg.team); return; }
+        if (msg.type === "set-team") { hostSetTeam(msg.playerId, msg.team); return; }
         if (msg.type === "shoot") {
           var r = hostShoot(msg.playerId, msg.aimDeg, msg.shotKey, msg.view, msg.weapon);
           if (r) { hostBroadcast(false); onStateChanged(); }
@@ -1501,7 +1512,15 @@
       });
 
       /* ---------- 방장 버튼 동작 ---------- */
-      function hostAddBot() {
+      function teamCount(t) { return G.players.filter(function (p) { return p.team === t; }).length; }
+      function hostSetTeam(id, team) {
+        if (!G.isHost || !G.room || G.room.mode !== "team" || G.room.status !== "lobby" || !TEAM_LABEL[team]) return;
+        G.players.forEach(function (p) { if (p.id === id) p.team = team; });
+        G.notice = "";
+        hostBroadcast(false);
+        onStateChanged();
+      }
+      function hostAddBot(wantTeam) {
         if (!G.isHost || G.room.status !== "lobby") return;
         if (G.players.length >= maxPlayers(G.room.mode)) { G.notice = "방이 가득 찼어요."; renderRoom(); return; }
         var used = {};
@@ -1511,9 +1530,7 @@
         var botCount = G.players.filter(function (p) { return p.isBot; }).length;
         var team = "none";
         if (G.room.mode === "team") {
-          var reds = G.players.filter(function (p) { return p.team === "red"; }).length;
-          var blues = G.players.filter(function (p) { return p.team === "blue"; }).length;
-          team = reds <= blues ? "red" : "blue";
+          team = TEAM_LABEL[wantTeam] ? wantTeam : teamCount("red") <= teamCount("blue") ? "red" : "blue";
         }
         G.players.push({
           id: "bot-" + randId(), name: "봇" + (botCount + 1), team: team, slot: slot,
@@ -1779,15 +1796,22 @@
       /* 폰 화면이 세로일 때 게임 화면을 얼마나 돌려 그리나(도). 오른쪽 옆면이 위로 오게 들면 90, 반대로 들면 -90. 이미 가로면 0 */
       var holdSide = 90;
       function touchPhone() { return navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia("(pointer: coarse)").matches); }
-      function stageTurn() { return window.innerWidth < window.innerHeight && touchPhone() ? holdSide : 0; }
+      /* 지금 보이는 부분: 확대를 푼 크기(w, h)와 가운데 자리(x, y), 확대 배율 */
+      function seenArea() {
+        var v = window.visualViewport, z = v && v.scale > 0 ? v.scale : 1;
+        if (!v || !v.width) return { w: window.innerWidth, h: window.innerHeight, x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 };
+        return { w: Math.round(v.width * z), h: Math.round(v.height * z), x: v.offsetLeft + v.width / 2, y: v.offsetTop + v.height / 2, zoom: z };
+      }
+      function stageTurn() { var v = seenArea(); return v.w < v.h && touchPhone() ? holdSide : 0; }
       function layoutStage() {
         var stage = $("#stage");
         if (!stage) return;
-        var w = window.innerWidth, h = window.innerHeight, t = stageTurn(), boxed = !t && w < h, st = stage.style;
+        /* 화면이 확대돼 있으면(아이폰) 보이는 부분은 전체의 일부다. 보이는 부분의 가운데에 놓고 확대된 만큼 줄여 늘 꽉 차게 한다 */
+        var v = seenArea(), w = v.w, h = v.h, t = stageTurn(), boxed = !t && w < h, st = stage.style;
         var W = t ? h : w, H = t ? w : boxed ? Math.round(w * 0.5) : h;
         stage.classList.toggle("turn", t !== 0); stage.classList.toggle("rev", t < 0); stage.classList.toggle("boxed", boxed);
         st.setProperty("--sw", W + "px"); st.setProperty("--sh", H + "px");
-        st.width = W + "px"; st.height = H + "px"; st.left = t || boxed ? w / 2 + "px" : "0"; st.top = t || boxed ? h / 2 + "px" : "0";
+        st.width = W + "px"; st.height = H + "px"; st.left = v.x + "px"; st.top = v.y + "px"; st.setProperty("--unzoom", 1 / v.zoom);
         if (camVideo) camVideo.classList.toggle("back", camTurn() !== 0);
         if (gun3d && gun3d.canvas.parentNode === stage) gun3d.resize();
       }
@@ -1965,6 +1989,7 @@
           : bots ? "🧱 벽 인식 켜짐" : "👤 사람 인식 켜짐";
       }
       function startAr() {
+        if (G.arBusy) return;
         Sound.unlock();
         var sensor = startCompass(); /* 가장 먼저. 카메라 허용을 기다리는 사이 누른 효력이 사라지면 센서 창이 뜨지 않는다 */
         G.arBusy = true;
@@ -1999,7 +2024,6 @@
 
       /* ---------- 화면 그리기 ---------- */
       var homeMode = "solo";
-      var homeTeam = "red";
       var prefillCode = "";
       try {
         var qs = new URLSearchParams(window.location.search);
@@ -2058,11 +2082,7 @@
               '<button type="button" class="mode-btn" data-action="mode" data-mode="solo" aria-pressed="' + (homeMode === "solo") + '">' +
                 '<span class="t">개인전</span><span class="s">최대 6명 · 각자 체력</span></button>' +
               '<button type="button" class="mode-btn" data-action="mode" data-mode="team" aria-pressed="' + (homeMode === "team") + '">' +
-                '<span class="t">팀전</span><span class="s">최대 6명 · 빨강 vs 파랑</span></button>' +
-            "</div>" +
-            '<div class="grid2 mt' + (homeMode === "team" ? "" : " hidden") + '" id="team-row" role="group" aria-label="내 팀">' +
-              '<button type="button" class="team-btn red" data-action="team" data-team="red" aria-pressed="' + (homeTeam === "red") + '">🔴 빨강 팀</button>' +
-              '<button type="button" class="team-btn blue" data-action="team" data-team="blue" aria-pressed="' + (homeTeam === "blue") + '">🔵 파랑 팀</button>' +
+                '<span class="t">팀전</span><span class="s">최대 6명 · 1대3도 돼요</span></button>' +
             "</div>" +
             '<button type="button" class="btn btn-accent mt" data-action="create-mode" id="create-mode-btn">' +
               (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기</button>" +
@@ -2074,6 +2094,7 @@
             "<ol>" +
               "<li><strong>1대1:</strong> 한쪽이 1대1 방을 만들고 코드를 알려주면, 다른 폰에서 이 링크를 열어 이름과 코드를 넣고 참가해요. 서로 마주 보고 3~5m 떨어져 서요.</li>" +
               "<li><strong>여럿이:</strong> 모두 원을 그리고 둘러서서 원의 가운데를 보고 서요. 자리 순서가 화면 배치도와 같아야 해요.</li>" +
+              "<li><strong>팀전:</strong> 1대3, 2대4처럼 인원이 달라도 돼요. 방에 들어온 뒤 각자 팀을 골라요. 방장은 다른 사람의 팀도 바꿀 수 있어요. 한 팀이 모두 탈락하면 끝나요.</li>" +
               '<li>게임이 시작되면 "AR로 시작하기"를 눌러 카메라를 켜고, 정면을 맞춘 뒤 몸을 돌려 상대를 조준점에 넣고 쏘기! 맞힐 때마다 상대 체력이 줄어요.</li>' +
               '<li>체력 100에서 시작해 0이 되면 탈락해요. 한 발의 피해는 권총 20, 소총 30, 산탄총 45예요. 센 총일수록 다음 발까지 오래 걸려요. 끝나면 방장이 "바로 한 판 더"를 눌러 카메라를 끄지 않고 바로 다시 시작할 수 있어요.</li>' +
             "</ol>" +
@@ -2112,15 +2133,7 @@
           app.querySelectorAll('[data-action="mode"]').forEach(function (b) {
             b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === homeMode));
           });
-          $("#team-row").classList.toggle("hidden", homeMode !== "team");
           $("#create-mode-btn").textContent = (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기";
-          return;
-        }
-        if (action === "team") {
-          homeTeam = btn.getAttribute("data-team");
-          app.querySelectorAll('[data-action="team"]').forEach(function (b) {
-            b.setAttribute("aria-pressed", String(b.getAttribute("data-team") === homeTeam));
-          });
           return;
         }
         if (action === "create-duel") {
@@ -2130,14 +2143,14 @@
         }
         if (action === "create-mode") {
           if (!readName()) return;
-          createRoom(homeMode, homeTeam);
+          createRoom(homeMode, "none");
           return;
         }
         if (action === "join") {
           if (!readName()) return;
           var code = ($("#room-code").value || "").replace(/\D/g, "");
           if (code.length !== 4) { renderHome("방 코드는 숫자 4자리예요."); return; }
-          joinRoom(code, homeTeam);
+          joinRoom(code, "none");
         }
       }
 
@@ -2162,19 +2175,34 @@
         return '<span class="avatar ' + (extraClass || "") + '" style="background-color:' + TEAM_COLOR[p.team] + '">' +
           (p.isBot ? "🤖" : esc(p.name.slice(0, 1))) + "</span>";
       }
+      function canMove(p) { return G.room.mode === "team" && G.room.status === "lobby" && G.isHost && p.id !== G.myId; }
+      function teamBtnHtml(p, t, label, cls) {
+        return '<button type="button" class="' + cls + " " + t + '" data-action="set-team" data-id="' + esc(p.id) + '" data-team="' + t + '" aria-pressed="' + (p.team === t) + '" aria-label="' +
+          esc(p.name) + " " + TEAM_LABEL[t] + '">' + label + "</button>";
+      }
+      function moveBtnHtml(p) {
+        return '<span class="moves">' + teamBtnHtml(p, "red", "빨강", "team-btn") + teamBtnHtml(p, "blue", "파랑", "team-btn") + "</span>";
+      }
+      function pickTeamHtml(m) {
+        if (G.room.mode !== "team" || !m) return "";
+        return '<section class="pick-team"><h2>' + (TEAM_LABEL[m.team] ? "내 팀: " + TEAM_LABEL[m.team] : "내 팀을 골라 주세요") + '</h2><div class="grid2" role="group" aria-label="내 팀">' +
+          teamBtnHtml(m, "red", "🔴 빨강 팀 " + teamCount("red") + "명", "team-btn") + teamBtnHtml(m, "blue", "🔵 파랑 팀 " + teamCount("blue") + "명", "team-btn") + "</div></section>";
+      }
       function playerListHtml() {
         var items = sortedPlayers().map(function (p) {
           var sub = [];
           if (TEAM_LABEL[p.team]) sub.push(TEAM_LABEL[p.team]);
+          else if (G.room.mode === "team") sub.push("팀 고르는 중");
           if (!p.isBot && p.id !== G.myId && p.connected === false) sub.push("연결 끊김");
           var fillColor = p.hp > 50 ? "var(--grass)" : p.hp > 25 ? "var(--sun)" : "var(--danger)";
           return "<li>" + avatarHtml(p) +
             '<span class="who"><span class="name">' + esc(p.name) + (p.id === G.myId ? " (나)" : "") + (p.isHost ? " 👑" : "") + "</span>" +
             (sub.length ? '<span class="sub">' + esc(sub.join(" · ")) + "</span>" : "") + "</span>" +
+            (canMove(p) ? moveBtnHtml(p) :
             '<span class="hp" aria-label="' + esc(p.name) + " 체력 " + p.hp + '">' +
               '<span class="bar"><span class="fill" style="width:' + p.hp + "%;background-color:" + fillColor + '"></span></span>' +
               '<span class="hearts" aria-hidden="true">' + (p.hp <= 0 ? "탈락" : p.hp) + "</span>" +
-            "</span></li>";
+            "</span>") + "</li>";
         }).join("");
         return '<ul class="players" aria-label="참가자">' + items + "</ul>";
       }
@@ -2233,7 +2261,7 @@
         var html = "";
         html += '<div class="room-head">' +
           '<span class="chip code">방 코드<span class="code-num">' + esc(info.code) + "</span></span>" +
-          '<span class="chip">' + modeLabel(info.mode) + " · " + G.players.length + "명</span>" +
+          '<span class="chip">' + modeLabel(info.mode) + " · " + (info.mode === "team" ? "빨강 " + teamCount("red") + " 대 파랑 " + teamCount("blue") : G.players.length + "명") + "</span>" +
           connChipHtml() +
           soundToggleHtml() +
           '<button type="button" class="chip leave" data-action="leave">나가기</button>' +
@@ -2255,20 +2283,25 @@
           if (info.mode === "duel" && G.players.length >= 2) {
             html += '<p class="banner">둘 다 모였어요! 서로 마주 보고 3~5m 떨어져 서 주세요.</p>';
           }
+          html += pickTeamHtml(m);
           html += circleHtml();
           html += playerListHtml();
           html += '<div class="stack">';
           if (G.isHost) {
-            var canStart = G.players.length >= 2;
+            var short = info.mode === "team" && G.players.length >= 2 && hostCanStart() !== "";
+            var canStart = G.players.length >= 2 && !short;
             html += '<button type="button" class="btn btn-grass btn-big" data-action="start"' + (canStart ? "" : " disabled") + ">" +
               (!canStart
-                ? (info.mode === "duel" ? "아이 참가를 기다리는 중…" : "친구를 기다리는 중…")
-                : (info.mode === "duel" ? "🚀 1대1 시작!" : "🚀 게임 시작!")) + "</button>";
+                ? (info.mode === "duel" ? "아이 참가를 기다리는 중…" : short ? (teamCount("none") ? "팀 고르는 중… " + teamCount("none") + "명 남음" : "두 팀에 한 명씩은 있어야 해요") : "친구를 기다리는 중…")
+                : (info.mode === "duel" ? "🚀 1대1 시작!" : info.mode === "team" ? "🚀 " + teamCount("red") + "대" + teamCount("blue") + " 시작!" : "🚀 게임 시작!")) + "</button>";
           } else {
             html += '<p class="waiting-note">방장이 시작하면 게임이 열려요</p>';
           }
           var full = G.players.length >= maxPlayers(info.mode);
-          html += '<button type="button" class="btn btn-surface" data-action="add-bot"' + (full ? " disabled" : "") + ">" +
+          if (info.mode === "team") html += '<div class="grid2">' + ["red", "blue"].map(function (t) {
+            return '<button type="button" class="btn btn-surface" data-action="add-bot" data-team="' + t + '"' + (full ? " disabled" : "") + ">" + (t === "red" ? "🔴 빨강에 봇" : "🔵 파랑에 봇") + "</button>";
+          }).join("") + "</div>";
+          else html += '<button type="button" class="btn btn-surface" data-action="add-bot"' + (full ? " disabled" : "") + ">" +
             (info.mode === "duel" ? "🤖 봇이랑 먼저 1대1 시험하기" : "🤖 봇 추가 (혼자 시험하기)") + "</button>";
           html += '<button type="button" class="btn btn-surface" data-action="sound-test">🔊 총소리 시험 (두 폰 다 확인해요)</button>';
           html += "</div>";
@@ -2307,7 +2340,7 @@
             '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
             '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번 약 30MB를 받으니 와이파이를 켜 주세요.</p>' +
             errors +
-            '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">" +
+            '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? ' aria-disabled="true" style="opacity:0.5"' : "") + ">" +
               (G.arBusy ? "켜는 중…" : "📷 AR로 시작하기") + "</button>" +
             '<button type="button" class="sim" data-action="sim">카메라 없이 시험하기</button>' +
           "</div>";
@@ -2426,18 +2459,22 @@
         st.setProperty("--kick-ms", w.kick + "ms"); st.setProperty("--fl", w.flash); st.setProperty("--reload-ms", RELOAD_MS + "ms");
       }
 
+      /* disabled를 쓰지 않는다. 꺼진 단추를 연달아 누르면 아이폰이 화면을 확대해 버린다. 누를 수 있는지는 fire·reload·swapWeapon이 스스로 본다 */
+      function setOff(b, off) { b.setAttribute("aria-disabled", off ? "true" : "false"); }
+      var QUICK = { fire: 1, reload: 1, swap: 1, "aim-left": 1, "aim-right": 1, cover: 1 };
       function renderPlayControls() {
         var btn = $("#fire-btn");
         if (!btn) return;
         var m = me();
         var finished = G.room && G.room.status === "finished";
         var out = !m || finished || m.hp <= 0 || G.countdown !== null || !aimReady();
-        btn.disabled = out || G.cooldown || G.reloading;
+        setOff(btn, out || G.cooldown || G.reloading);
         btn.classList.toggle("locked", out || G.reloading);
         var rb = $("#reload-btn");
-        rb.disabled = out || G.reloading || G.ammo >= MAG;
-        rb.classList.toggle("locked", rb.disabled);
-        $("#swap-btn").disabled = G.reloading;
+        var full = out || G.reloading || G.ammo >= MAG;
+        setOff(rb, full);
+        rb.classList.toggle("locked", full);
+        setOff($("#swap-btn"), G.reloading);
         if (gun3d) gun3d.down(!!(m && m.hp <= 0)); else gunNode().classList.toggle("down", !!(m && m.hp <= 0));
         var box = $("#ammo");
         if (G.reloading && !box.classList.contains("reloading")) box.style.setProperty("--rd", (G.reloadAt - Date.now()) + "ms");
@@ -2546,6 +2583,14 @@
         }
         if (stage) {
           layoutStage();
+          /* 손이 닿는 순간 직접 처리해 아이폰의 확대, 길게 누르기, 끌기를 막는다. 허용 창을 띄우는 단추(시작, 정면 맞추기)는 원래 누르기 그대로 둔다 */
+          stage.addEventListener("touchstart", function (e) {
+            var b = e.target.closest && e.target.closest("button"), a = b && b.getAttribute("data-action");
+            if (b && !QUICK[a]) { if (e.touches.length > 1) e.preventDefault(); return; }
+            e.preventDefault();
+            if (b) roomAction(a);
+          }, { passive: false });
+          stage.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
           var drag = null;
           var along = function (e) { var t = stageTurn(); return t > 0 ? e.clientY : t < 0 ? -e.clientY : e.clientX; }; /* 돌려 그린 화면에서의 좌우 */
           stage.addEventListener("pointerdown", function (e) {
@@ -2609,10 +2654,21 @@
 
       function bindRoomActions() {
         app.querySelectorAll("[data-action]").forEach(function (btn) {
-          btn.addEventListener("click", function () { roomAction(btn.getAttribute("data-action")); });
+          btn.addEventListener("click", function () { roomAction(btn.getAttribute("data-action"), btn); });
         });
       }
-      function roomAction(action) {
+      function roomAction(action, btn) {
+        if (action === "set-team") {
+          var who = btn.getAttribute("data-id"), to = btn.getAttribute("data-team");
+          if (G.isHost) hostSetTeam(who, to);
+          else {
+            var mine = me();
+            if (mine) mine.team = to; /* 누른 즉시 보이게. 곧 방장이 보낸 명단으로 맞춰진다 */
+            if (G.bus) G.bus.send({ type: "set-team", playerId: G.myId, team: to });
+            renderRoom();
+          }
+          return;
+        }
         if (action === "leave") { leaveToHome(""); return; }
         if (action === "retry-join") { retryJoin(); return; }
         if (action === "sound") { toggleSound(); return; }
@@ -2622,8 +2678,9 @@
         if (action === "to-lobby") { hostResetToLobby(); return; }
         if (action === "add-bot") {
           Sound.unlock();
-          if (G.isHost) hostAddBot();
-          else if (G.bus) G.bus.send({ type: "add-bot", playerId: G.myId });
+          var botTeam = btn ? btn.getAttribute("data-team") : null;
+          if (G.isHost) hostAddBot(botTeam);
+          else if (G.bus) G.bus.send({ type: "add-bot", playerId: G.myId, team: botTeam });
           return;
         }
         if (action === "fire") { fire(); return; }
@@ -2659,6 +2716,11 @@
       /* 폰을 돌리거나 주소창이 접히면 화면 크기를 다시 맞춘다. 카메라가 향한 방향은 폰을 어떻게 들어도 같아서 정면은 다시 맞추지 않는다 */
       ["resize", "orientationchange"].forEach(function (n) {
         window.addEventListener(n, function () { layoutStage(); if (G.screen === "room") updateStageHud(); setTimeout(layoutStage, 350); });
+      });
+      if (window.visualViewport) ["resize", "scroll"].forEach(function (n) { window.visualViewport.addEventListener(n, function () { layoutStage(); }); });
+      /* 두 손가락 확대는 게임 화면에서만 막는다 */
+      ["gesturestart", "gesturechange"].forEach(function (n) {
+        document.addEventListener(n, function (e) { if ($("#stage")) e.preventDefault(); }, { passive: false });
       });
       Sound.preload();
       loadGun3d();

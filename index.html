@@ -1712,6 +1712,10 @@
         if (east * east + north * north < 0.04) return null;
         return (Math.atan2(east, north) / r + 360) % 360;
       }
+      /* 한 번 거절하면 아이폰은 브라우저 앱을 끌 때까지 다시 묻지 않는다 */
+      function sensorHelp() {
+        return "방향 센서가 거절된 상태예요. 브라우저 앱을 위로 밀어 완전히 끈 뒤 다시 열고, 「동작 및 방향」 창에서 「허용」을 눌러 주세요. 그래도 안 되면 이 주소를 카카오톡으로 보내 그 링크로 열어 주세요.";
+      }
       function startCompass() {
         G.compassError = "";
         var doe = window.DeviceOrientationEvent;
@@ -1748,14 +1752,17 @@
           return true;
         };
         if (doe && typeof doe.requestPermission === "function") {
-          return doe.requestPermission().then(function (result) {
-            if (result !== "granted") {
-              G.compassError = "방향 센서 권한이 없어서 정면을 맞출 수 없어요. 권한을 허용해야 시작할 수 있어요.";
-              return false;
-            }
+          /* 아이폰은 단추를 누른 직후에만 허용 창을 띄운다. 이 함수는 누른 자리에서 바로 불러야 한다(앞에 다른 기다림을 두지 않는다) */
+          var ask;
+          try { ask = doe.requestPermission(); } catch (e) { ask = Promise.reject(e); }
+          return ask.then(function (result) {
+            G.sensorDenied = result !== "granted";
+            if (G.sensorDenied) { G.compassError = sensorHelp(); return false; }
             return begin();
-          }).catch(function () {
-            G.compassError = noSensor;
+          }).catch(function (e) {
+            /* 허용 창이 뜨지도 못한 경우. 다시 누르면 뜬다 */
+            var again = e && e.name === "NotAllowedError";
+            G.compassError = again ? "방향 센서 허용 창이 뜨지 않았어요. 초록 단추를 한 번 더 눌러 주세요." : noSensor;
             return false;
           });
         }
@@ -1959,10 +1966,12 @@
       }
       function startAr() {
         Sound.unlock();
+        var sensor = startCompass(); /* 가장 먼저. 카메라 허용을 기다리는 사이 누른 효력이 사라지면 센서 창이 뜨지 않는다 */
         G.arBusy = true;
         renderRoom();
-        startCamera().then(function (cam) {
-          return startCompass().then(function (compass) {
+        sensor.then(function (compass) {
+          /* 센서가 안 되면 카메라는 켜지 않는다(허용 창을 괜히 하나 더 띄우지 않게) */
+          return (compass ? startCamera() : Promise.resolve(false)).then(function (cam) {
             G.arBusy = false;
             /* 정면을 맞춰야만 시작한다. 방향 센서를 못 쓰면 드래그로 넘어가지 않고 첫 화면에 남아 이유를 보여 준다 */
             G.arStage = compass ? "calibrate" : "gate";
@@ -2294,7 +2303,7 @@
         if (G.arStage === "gate" && !finished) {
           html += '<div class="gate">' +
             '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
-            '<p class="desc"><strong>📱 폰을 가로로 들어 주세요.</strong> 상대 이름표가 실제 방향에 나타나요. 카메라와 방향 센서 권한을 허용해 주세요.</p>' +
+            '<p class="desc"><strong>📱 폰을 가로로 들어 주세요.</strong> 상대 이름표가 실제 방향에 나타나요. <strong>창이 두 번 뜨면 둘 다 「허용」</strong>을 눌러 주세요(방향 센서, 카메라).</p>' +
             '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
             '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번 약 30MB를 받으니 와이파이를 켜 주세요.</p>' +
             errors +

@@ -57,6 +57,9 @@
       .ammo { position: absolute; left: calc(var(--sl) + 0.9rem); bottom: calc(var(--sb) + 0.9rem); z-index: 3; font-size: 1.9rem; font-weight: 800; line-height: 1; letter-spacing: 0.12em; text-shadow: 0 0 3px #000, 0 1px 4px #000; } .ammo i { display: inline-block; width: 0.55rem; height: 1.5rem; margin-right: 0.25rem; border-radius: 0.3rem 0.3rem 0.1rem 0.1rem; background: #f3c14b; box-shadow: 0 0 3px #000; } .ammo i.no { background: rgb(255 255 255 / 0.2); }
       .bang { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 57% 70%, rgb(255 224 140 / 0.5), transparent 40%); animation: bang 0.16s ease-out forwards; } @keyframes bang { to { opacity: 0; } }
       .mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 2.8rem; font-weight: 800; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; animation: bang 0.45s ease-in forwards; }
+      /* 바닥 맞추기 */
+      .guide { position: absolute; left: 50%; top: calc(var(--st) + 0.7rem); transform: translateX(-50%); z-index: 3; width: max-content; max-width: 88%; border-radius: 1rem; background: rgb(6 12 8 / 0.78); padding: 0.5rem 1.1rem; text-align: center; font-size: 1.25rem; font-weight: 800; line-height: 1.35; } .guide small { display: block; font-size: 0.95rem; color: var(--dim); }
+      .foot { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 0.8rem); z-index: 3; display: flex; justify-content: center; gap: 0.6rem; } .foot button { min-width: 8.5rem; } .foot .go { width: auto; margin: 0; min-height: 3.6rem; min-width: 14rem; }
       .lift { position: absolute; right: calc(var(--sr) + 0.9rem); bottom: calc(var(--sb) + 0.9rem); z-index: 3; width: 4.4rem; height: 4.4rem; padding: 0; font-size: 1.9rem; border-radius: 50%; } .up .lift { bottom: calc(var(--sb) + 7.4rem); }
       .pad { position: absolute; right: calc(var(--sr) + 6.4rem); bottom: calc(var(--sb) + 0.8rem); z-index: 1; width: 8rem; height: 8rem; border-radius: 50%; background: rgb(255 255 255 / 0.1); border: 2px solid rgb(255 255 255 / 0.35); touch-action: none; } .pad i { position: absolute; left: 50%; top: 50%; width: 3.4rem; height: 3.4rem; margin: -1.7rem; border-radius: 50%; background: rgb(255 255 255 / 0.55); }
       [hidden] { display: none !important; }
@@ -75,7 +78,7 @@
       function norm(d) { return ((d + 540) % 360 + 360) % 360 - 180; }
 
       /* st: home · agree · exit(방장이 탈출 지점 정하기) · find(참가자가 방장을 기다림) · walk(출발할 곳으로) · count · play · end */
-      var A = { st: "home", host: false, room: false, up: false, cam: "", code: "", name: "", size: "small", exit: null, round: 0, err: "", friends: {}, run: null, paused: "", say: "", sayAt: 0 };
+      var A = { st: "home", host: false, room: false, up: false, cam: "", floor: null, who: "adult", code: "", name: "", size: "small", exit: null, round: 0, err: "", friends: {}, run: null, paused: "", say: "", sayAt: 0 };
       var me = null;          /* {lat, v, acc, at} 이 폰 안에만 둔다. 보내는 것은 방장의 탈출 지점(감춘 값)뿐이다 */
       var pid = "", link = null, watch = null, face = null, faceAt = 0, awake = null, loop = null, pad = null;
       try { A.name = localStorage.getItem("zombie-name") || ""; } catch (e) {}
@@ -334,7 +337,7 @@
         if (e === "edge") { speak("영역 밖이에요! 안으로 들어가요", true); buzz(300); }
         if (e === "out") { speak("밖에 오래 있었어요. 하트를 잃었어요", true); buzz([300, 100, 300]); }
         if (e === "safe" || e === "dead" || e === "late") {
-          clearInterval(loop); A.st = "end"; A.up = false; A.goAt = 0; closeCam();
+          clearInterval(loop); A.st = "end"; A.up = false; A.goAt = 0; if (!A.room) closeCam();
           if (e === "safe") { [523, 659, 784, 1047].forEach(function (h, i) { setTimeout(function () { tone(h, 0.3, 0.35, "triangle"); }, i * 130); }); speak("탈출했어요!", true); }
           else { groan(); speak(e === "late" ? "시간이 끝났어요" : "좀비가 됐어요", true); }
           tellAll(); draw();
@@ -386,10 +389,41 @@
       function live() { return Date.now() - faceAt < 3000 && Date.now() - motionAt < 3000; }
       function roomStart() {
         unlock(); stayOn(); A.room = true; A.size = "room"; A.exit = null; A.err = "";
-        var a = Math.random() * 6.28; pad = { at: { x: 5.8 * Math.sin(a), y: 5.8 * Math.cos(a) }, dx: 0, dy: 0 };
+        var a = Math.random() * 6.28; pad = { at: { x: 2 * Math.sin(a), y: 2 * Math.cos(a) }, dx: 0, dy: 0 };
         A.st = "ready"; draw();
-        sensors().then(function () { if (A.st === "ready") countdown(4000); });
+        load3d();
+        sensors().then(function () {
+          /* 센서 값이 들어오는지, 좀비 모형을 다 받았는지 보고 바닥을 맞춘다. 카메라나 센서가 없으면 건너뛴다 */
+          var t0 = Date.now(), t = setInterval(function () {
+            if (A.st !== "ready") { clearInterval(t); return; }
+            var late = Date.now() - t0, ok = Date.now() - faceAt < 1000 && stream;
+            if (load3d.err || (late > 1500 && !ok) || late > 25000) { clearInterval(t); countdown(4000); }
+            else if (ok && z3) { clearInterval(t); if (A.floor) countdown(4000); else floorStart(); }
+          }, 150);
+        });
       }
+
+      /* ---------- 실내 바닥 맞추기: 바닥 끝을 네 군데 찍으면 좀비가 그 안에서만 걸어 다닌다 ---------- */
+      var EYES = { adult: 1.4, child: 1.05, sit: 0.95 };
+      function floorStart() { A.floor = { eye: EYES[A.who], walls: [] }; A.st = "floor"; A.step = "who"; z3.reset(); z3.marks([]); speak("방바닥을 맞춰요", true); draw(); }
+      /* 지금 가리키는 바닥까지의 거리. 바닥을 안 보고 있으면 null */
+      function floorAt() { var d = z3.dir(); if (d.p > -9 || d.p < -80) return null; return { a: d.h, d: Math.min(8, A.floor.eye / Math.tan(-d.p * Math.PI / 180)) }; }
+      function freshSide(p) { return p && A.floor.walls.every(function (w) { return Math.abs(norm(w.a - p.a)) > 50; }); }
+      function floorDraw(dt) {
+        var p = A.step === "tap" ? floorAt() : null, w = A.floor.walls;
+        z3.spot(p && p.a, p && p.d);
+        /* 다 찍으면 좀비를 바닥 끝에 세워 보여 준다 */
+        z3.draw(dt, A.step === "check" ? w.map(function (q, i) { return { id: i, stun: 0, rush: 0, a: q.a, m: Run.edge(A.floor, q.a) }; }) : []);
+        var b = $('[data-act="mark"]'); if (!b) return;
+        var ok = freshSide(p), text = !p ? "폰을 바닥 쪽으로 내려요" : ok ? "📍 여기가 바닥 끝" : "옆으로 더 돌아요";
+        b.disabled = !ok; if (b.textContent !== text) b.textContent = text;
+      }
+      function mark() {
+        var p = floorAt(); if (!freshSide(p)) return;
+        A.floor.walls.push(p); z3.marks(A.floor.walls); tone(784, 0.12, 0.3, "triangle"); buzz(40);
+        if (A.floor.walls.length >= 4) floorCheck(); else { speak("옆으로 돌아서 또 찍어요", true); draw(); }
+      }
+      function floorCheck() { A.step = "check"; z3.spot(0, null); speak("좀비가 바닥에 서 있는지 봐요", true); draw(); }
       function padMove(dt) {
         var f, v = 0;
         if (live()) { v = Math.min(ahead, 1.6 * dt); ahead -= v; f = (face || 0) * Math.PI / 180; }
@@ -420,11 +454,11 @@
       function arOn() {
         var box = $(".ar"); if (!box || !z3) return;
         if (stream) { box.insertBefore(cam, box.firstChild); var p = cam.play(); if (p && p.catch) p.catch(function () {}); }
-        box.insertBefore(z3.canvas, $(".cross")); if (g3) g3.attach(box, $(".cross"));
+        box.insertBefore(z3.canvas, $(".cross")); if (g3 && A.up) g3.attach(box, $(".cross"));
         layout(); cancelAnimationFrame(raf); drawnAt = 0; raf = requestAnimationFrame(arDraw);
       }
       function arDraw(t) {
-        var box = $(".ar"); if (!box || !A.up || A.st !== "play") return;
+        var box = $(".ar"), set = A.st === "floor"; if (!box || !(set || (A.up && A.st === "play"))) return;
         raf = requestAnimationFrame(arDraw);
         if (t - drawnAt < 30) return; /* 1초에 서른 번이면 충분하다. 폰이 덜 뜨거워진다 */
         var dt = Math.min(0.1, drawnAt ? (t - drawnAt) / 1000 : 0.03); drawnAt = t;
@@ -433,10 +467,13 @@
         if (cam.videoWidth && stream) { var sd = camSide(), vw = sd ? cam.videoHeight : cam.videoWidth, vh = sd ? cam.videoWidth : cam.videoHeight; tan = 0.625 * vh / Math.max(vw, vh) * h / (vh * Math.max(w / vw, h / vh)); }
         z3.resize(w, h, 2 * Math.atan(tan) * 180 / Math.PI);
         if (Date.now() - faceAt > 3000) z3.face(face || 0, -4);
-        var R = A.run, tags = z3.draw(A.paused ? 0 : dt, A.at, R.zombies), d = z3.dir(), aim = R.aim(d.h, d.p);
+        z3.eye(A.floor ? A.floor.eye : 1.4);
+        if (set) { floorDraw(dt); return; }
+        var R = A.run, list = R.zombies.map(function (z) { var p = R.shown(z, A.floor); return { id: z.id, stun: z.stun, rush: z.rush, a: p.a, m: p.m }; });
+        var tags = z3.draw(A.paused ? 0 : dt, list), d = z3.dir(), aim = R.aim(d.h, d.p, A.floor);
         if (g3) g3.look(d.h, d.p);
         $(".cross").classList.toggle("on", !!aim);
-        $("#tags").innerHTML = tags.map(function (g) { return g.x < -0.1 || g.x > 1.1 ? "" : '<div class="tag" style="transform:translate(' + g.x * w + "px," + g.y * h + 'px) translate(-50%,-100%)">' + (g.m < 3 ? g.m.toFixed(1) : Math.round(g.m)) + "m</div>"; }).join("");
+        $("#tags").innerHTML = A.room ? "" : tags.map(function (g) { g.m = Math.hypot(R.zombies[g.id].x - A.at.x, R.zombies[g.id].y - A.at.y); return g.x < -0.1 || g.x > 1.1 ? "" : '<div class="tag" style="transform:translate(' + g.x * w + "px," + g.y * h + 'px) translate(-50%,-100%)">' + (g.m < 3 ? g.m.toFixed(1) : Math.round(g.m)) + "m</div>"; }).join("");
         /* 화면 밖에서 오는 좀비는 어느 쪽인지 알려 준다 */
         var side = { l: Infinity, r: Infinity }, half = Math.atan(tan * w / h) * 180 / Math.PI;
         R.zombies.forEach(function (z) { var o = norm(Math.atan2(z.x - A.at.x, z.y - A.at.y) * 180 / Math.PI - d.h), m = Math.hypot(z.x - A.at.x, z.y - A.at.y); if (Math.abs(o) > half) { var k = o < 0 ? "l" : "r"; side[k] = Math.min(side[k], m); } });
@@ -446,7 +483,7 @@
       function ammo() { var b = $(".ammo"); if (!b) return; b.innerHTML = Array.from({ length: Run.MAG }, function (_, i) { return "<i" + (i < A.run.ammo ? "" : ' class="no"') + "></i>"; }).join(""); $(".fire").classList.toggle("out", !A.run.ammo); }
       function shoot() {
         var R = A.run, now = Date.now(); if (!z3 || !A.up || A.st !== "play" || A.paused || now < coolAt) return;
-        unlock(); coolAt = now + Run.GAP; var d = z3.dir(), z = R.fire(d.h, d.p);
+        unlock(); coolAt = now + Run.GAP; var d = z3.dir(), z = R.fire(d.h, d.p, A.floor);
         if (z === "empty") { clip("shell", 0.45, 1.6); speak("탄이 없어요! 걸어서 도망가요", true); return; }
         clip("shot_pistol_" + (Math.random() < 0.5 ? 1 : 2), 0.9, 0.97 + Math.random() * 0.06);
         if (g3) g3.fire(R.ammo <= 0); pop('<div class="bang"></div>'); buzz(40); ammo();
@@ -470,11 +507,11 @@
       function draw() {
         var h = "", S = Run.SIZE[A.size], d = far(), err = A.err ? '<p class="err" role="alert">' + esc(A.err) + "</p>" : "";
         if (A.st === "home") h = '<nav class="tabs" aria-label="게임 고르기"><a href="../">🔫 총게임</a><a href="./" aria-current="page">🧟 좀비 탈출</a></nav><h1>🧟 좀비 탈출</h1><p>쫓아오는 좀비를 피해 문까지 도망가요!</p>' + err +
-          '<section class="card">' + btn("room", "🏠 실내", "go") + '<p class="dim center">15m 판 · 혼자 · 제자리걸음도 돼요</p></section>' +
+          '<section class="card">' + btn("room", "🏠 실내", "go") + '<p class="dim center">15m 판 · 혼자 · 제자리에서 걸어요</p></section>' +
           '<section class="card"><input id="name" maxlength="8" placeholder="이름" autocomplete="off" aria-label="이름" value="' + esc(A.name) + '">' + btn("make", "🌳 실외", "go") +
           '<div class="row"><input id="code" inputmode="numeric" maxlength="4" placeholder="친구 방 숫자 4개" autocomplete="off" aria-label="친구 방 숫자 4개">' + btn("join", "들어가기", "fit") + "</div></section>" +
           '<section class="card"><div class="steps"><div><span>🚪</span>문으로 걸어요</div><div><span>🧟</span>좀비를 피해요</div><div><span>📱</span>가로로 들어요</div></div></section>';
-        if (A.st === "ready") h = '<div class="cover"><h2>🪑 부딪힐 것을 치워요</h2><p>창이 뜨면 모두 「허용」을 눌러요</p><div class="steps"><div><span>🚶</span>제자리걸음도 돼요</div><div><span>📱</span>눕히면 레이더</div><div><span>🔫</span>들면 카메라</div></div></div>';
+        if (A.st === "ready") h = '<div class="cover"><h2>🪑 부딪힐 것을 치워요</h2><p>창이 뜨면 모두 「허용」을 눌러요</p><div class="steps"><div><span>🚶</span>제자리에서 걸어요</div><div><span>📱</span>눕히면 레이더</div><div><span>🔫</span>들면 카메라</div></div></div>';
         if (A.st === "agree") { var hr = new Date().getHours(), dark = hr >= 18 || hr < 7; h = "<h1>어른과 함께 봐요</h1>" + (dark ? '<p class="err">🌙 지금은 어두워요. 낮에 해요.</p>' : "") +
           '<section class="card"><div class="steps"><div><span>🚗</span>찻길 없는 곳</div><div><span>🚶</span>뛰지 않아요</div><div><span>🧑</span>어른과 함께</div></div>' +
           '<p class="dim">창이 뜨면 모두 「허용」을 눌러요. 내 위치와 카메라 화면은 이 폰 밖으로 보내지 않고 저장하지도 않아요. 방장이 정한 탈출 지점만, 어느 동네인지 알 수 없는 값으로 친구에게 보내요.</p>' + btn("agree", "어른이 허락했어요", "go") + btn("home", "돌아가기", "wide") + "</section>"; }
@@ -487,6 +524,12 @@
           h = "<h1>🚶 멀리 걸어가요</h1>" + head + err + '<section class="card center"><p>탈출 지점에서</p><p class="big">' + (d === null ? "…" : Math.round(d)) + " <small>m</small></p><h2>" + (d === null ? "위치를 찾고 있어요" : ok ? "여기서 출발해요!" : d > S.to ? "조금 가까이 와요" : S.from + "m까지 더 가요") + '</h2><p class="dim">소리를 크게 켜요. 귀로 들으며 걸어요.</p></section>' +
             '<section class="card">' + friendsHtml() + (A.host ? btn("go", wait ? "친구를 기다려요" : "🧟 시작!", "go", !ok || wait) + btn("again", "탈출 지점 다시 정하기", "wide") : "<p class='center'>방장이 시작하면 바로 도망쳐요</p>") + "</section>";
         }
+        if (A.st === "floor") {
+          var n = A.floor.walls.length, view = '<div class="stage"><div class="ar"><div class="cross"><svg viewBox="0 0 40 40" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 3v9M20 28v9M3 20h9M28 20h9"/><circle cx="20" cy="20" r="1.4" fill="currentColor"/></svg></div></div>';
+          if (A.step === "who") h = '<div class="stage"><div class="cover"><h2>📱 폰을 가로로 들어요</h2><p>누가 어떻게 하나요? 바닥 높이를 맞춰요</p><div class="row">' + btn("who-adult", "🧑 어른", "go") + btn("who-child", "🧒 아이", "go") + btn("who-sit", "🪑 앉아서", "go") + "</div></div></div>";
+          if (A.step === "tap") h = view + '<div class="guide">바닥이 끝나는 곳에 ＋를 맞춰요<small>벽이나 가구 바로 앞 · ' + (n + 1) + ' / 4</small></div><div class="foot">' + (n ? btn("enough", "그만 찍기") : btn("skip", "건너뛰기")) + btn("mark", "폰을 바닥 쪽으로 내려요", "go", true) + "</div></div>";
+          if (A.step === "check") h = view + '<div class="guide">좀비가 바닥에 잘 서 있나요?<small>몸을 돌려 찍은 곳을 봐요</small></div><div class="foot">' + btn("refloor", "↩️ 다시 찍기") + btn("floor-ok", "👍 시작", "go") + "</div></div>";
+        }
         if (A.st === "count") h = '<div class="stage"><div class="cover"><p class="big">' + A.count + "</p><h2>📱 폰을 가로로 들어요</h2><p>좀비가 와요!</p></div></div>";
         if (A.st === "play") { var sensed = Date.now() - faceAt < 3000, lift = sensed || load3d.err ? "" : btn("lift", A.up ? "🧭" : "🔫", "lift");
           h = '<div class="stage' + (A.up ? " up" : "") + '"><canvas id="radar"' + (A.up ? " hidden" : "") + "></canvas>" +
@@ -494,11 +537,11 @@
           '<div class="info"><div class="top"><span id="time"></span><span id="hearts"></span>' + btn("mute", muted ? "🔇" : "🔊") + '</div><div class="say" id="say"></div></div>' + (A.room && !live() && !A.up ? '<div class="pad"><i></i></div>' : "") + lift +
           (A.paused ? '<div class="cover"><h2>' + (A.paused === "gps" ? "위치를 찾고 있어요" : "잠깐 멈췄어요") + "</h2><p>" + (A.paused === "gps" ? "하늘이 보이는 곳에 서 있어요" : "좀비도 멈춰 있어요") + '</p><div class="row">' + (A.paused === "hidden" ? btn("resume", "계속하기", "go") : "") + btn("home", "그만하기", "wide") + "</div></div>" : "") + "</div>"; }
         if (A.st === "end") { var R = A.run; h = '<div class="stage"><div class="cover"><h1>' + { safe: "🚪 탈출했어요!", dead: "🧟 좀비가 됐어요", late: "⏰ 시간이 끝났어요" }[R.state] + "</h1><p>" + Math.floor(R.t / 60) + "분 " + Math.floor(R.t % 60) + "초 · " + ("❤️".repeat(R.hearts) || "하트 없음") + "</p>" + friendsHtml() +
-          (A.room || A.host ? "" : "<p>방장이 다시 시작할 수 있어요</p>") + '<div class="row">' + (A.room ? btn("room", "한 번 더", "go") : A.host ? btn("more", "한 번 더", "go") : "") + btn("home", "처음으로", "wide") + "</div></div></div>"; }
+          (A.room || A.host ? "" : "<p>방장이 다시 시작할 수 있어요</p>") + '<div class="row">' + (A.room ? btn("room", "한 번 더", "go") + (A.floor ? btn("refloor", "바닥 다시 맞추기", "wide") : "") : A.host ? btn("more", "한 번 더", "go") : "") + btn("home", "처음으로", "wide") + "</div></div></div>"; }
         if (h === shown && app.firstChild) return;
         /* 이름이나 숫자를 쓰는 중이면 다시 그리지 않는다 */
         if (A.st === "home" && shown && document.activeElement && document.activeElement.tagName === "INPUT" && !A.err) return;
-        shown = h; app.innerHTML = h; layout(); bindPad(); if (A.st === "play") { if (A.up) { arOn(); ammo(); } radar(); }
+        shown = h; app.innerHTML = h; layout(); bindPad(); if (A.st === "floor" && $(".ar")) arOn(); if (A.st === "play") { if (A.up) { arOn(); ammo(); } radar(); }
       }
       function fields() { var n = $("#name"); if (n) { A.name = n.value.trim().slice(0, 8); try { localStorage.setItem("zombie-name", A.name); } catch (e) {} } }
       app.addEventListener("click", function (e) {
@@ -516,6 +559,12 @@
         if (a === "mute") { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); }
         if (a === "room") return roomStart();
         if (a === "fire") return; /* 손이 닿는 순간 따로 처리한다 */
+        if (/^who-/.test(a)) { A.who = a.slice(4); A.floor.eye = EYES[A.who]; A.step = "tap"; speak("바닥이 끝나는 곳을 맞추고 눌러요", true); }
+        if (a === "mark") return mark();
+        if (a === "enough") return floorCheck();
+        if (a === "refloor") { if (!z3 || !stream || Date.now() - faceAt > 3000) { A.floor = null; return roomStart(); } return floorStart(); }
+        if (a === "skip") { A.floor.walls = [{ a: 0, d: 2.3 }]; z3.spot(0, null); return countdown(4000); }
+        if (a === "floor-ok") { z3.marks([]); return countdown(4000); }
         if (a === "lift") { if (!z3) return; A.up = !A.up; }
         if (a === "home") { location.href = location.pathname; return; }
         draw();

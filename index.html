@@ -55,7 +55,7 @@
       .display { font-family: var(--font-display); font-weight: 400; }
       h1.hero { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.25; margin: 0; font-weight: 400; }
       .lede { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.6; color: var(--dim); }
-      .lede, .error, .banner, .seat-note, .desc, .toast, .title, .cap { text-wrap: balance; }
+      .lede, .error, .banner, .desc, .toast, .title, .cap { text-wrap: balance; }
       .card { margin-top: 1.25rem; border-radius: 1.5rem; background: var(--surface); padding: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
       .card h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; margin: 0; }
       label.field { display: block; font-size: 0.875rem; font-weight: 700; }
@@ -123,15 +123,7 @@
       .big-code .sub { margin-top: 0.5rem; font-size: 0.875rem; color: var(--dim); }
       .banner { margin-top: 1rem; border-radius: 1.5rem; background: var(--surface); padding: 0.8rem 1rem; text-align: center; font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
 
-      .circle { position: relative; margin: 1.25rem auto 0; width: min(100%, 320px); aspect-ratio: 1; }
-      .circle .ring { position: absolute; inset: 1.5rem; border-radius: 999px; border: 4px dashed var(--border); background: var(--surface); }
-      .circle .center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--dim); line-height: 1.5; }
-      .circle .seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
       .avatar { display: flex; align-items: center; justify-content: center; border-radius: 999px; color: #fff; font-family: var(--font-display); flex: none; }
-      .circle .avatar { width: 3rem; height: 3rem; font-size: 1.125rem; }
-      .circle .avatar.me { box-shadow: 0 0 0 4px var(--sun); }
-      .circle .seat-name { margin-top: 0.15rem; border-radius: 999px; background: var(--surface); padding: 0 0.5rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
-      .seat-note { margin-top: 0.5rem; text-align: center; font-size: 0.875rem; color: var(--dim); }
 
       .players { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
       .players li { display: flex; align-items: center; gap: 0.75rem; border-radius: 1rem; background: var(--surface); padding: 0.75rem 1rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
@@ -348,6 +340,7 @@
   </head>
   <body>
     <main class="wrap" id="app"></main>
+    <script src="who.js"></script>
     <script>
       "use strict";
       /* 놀이터 AR 태그 웹게임 (링크 공유판)
@@ -960,7 +953,9 @@
         shownLink: "",
         /* 플레이 화면 로컬 상태 */
         offsetRight: 0,
-        spots: {},               /* 카메라로 알아본 사람들의 방향 (learnSpots) */
+        who: new Who(),          /* 카메라 속 사람이 누구인지 (who.js). 방향은 이 폰 센서 값 기준 */
+        looks: {},               /* 다른 폰들이 알려 온, 그 폰에서 본 사람들의 방향 */
+        north: null,             /* 이 폰 센서 값에 더하면 북쪽 기준이 되는 각도. 나침반이 없으면 null */
         pitch: 0,                /* 카메라가 위(+)·아래(-)를 본 각도 */
         wall: {},                /* 내 화면에서 봇이 벽에 가린 정도 {botId: {at, vis, hidden, left, right}} */
         coverKey: "",
@@ -1093,6 +1088,8 @@
           else if (known.ready === false) reason = "notready";
           else best = known;
         } else G.players.forEach(function (p) {
+          /* 사람이 여럿인데 누군지 아직 모르면 아무나 맞히지 않는다 */
+          if (v && v.see === true && !p.isBot && G.players.filter(function (x) { return !x.isBot && x.id !== shooterId; }).length > 1) { reason = "who"; return; }
           if (p.hp <= 0 || !isEnemy(shooter, p)) return;
           if (p.ready === false) return;
           var diff = Math.abs(normDeg(aimDeg - bearingDeg(shooter, p)));
@@ -1315,6 +1312,7 @@
         }
       }
       function onBusMessage(msg) {
+        if (msg.type === "look") { takeLook(msg); return; }
         if (G.isHost) hostHandleMessage(msg);
         else guestHandleMessage(msg);
       }
@@ -1382,14 +1380,11 @@
             G.message = "";
             /* 대기실에 다녀왔으면 자리가 바뀌었을 수 있어 정면을 다시 맞춘다 */
             if (G.prevStatus === "lobby" && G.arStage === "playing") G.arStage = "calibrate";
-            /* 누가 나가서 자리 번호가 바뀌었으면 기억한 방향도 새 번호에 맞춘다 */
-            if (m) Object.keys(G.spots).forEach(function (id) { G.spots[id].b += m.angleDeg - G.myAngle; });
             if (G.prevStatus === "finished") startCountdown(); else refillAmmo();
             tellReady();
           }
         }
         if (G.room) G.prevStatus = G.room.status;
-        if (m) G.myAngle = m.angleDeg;
         if (G.cameraOn) Vision.start();
         if (G.screen === "room") renderRoom();
       }
@@ -1418,7 +1413,8 @@
       /* ---------- 방 만들고 참가하기 ---------- */
       function resetLocalPlay() {
         G.offsetRight = 0;
-        G.spots = {};
+        G.who.reset();
+        G.looks = {};
         G.message = "";
         G.cooldown = false;
         refillAmmo();
@@ -1570,6 +1566,7 @@
         clearTimers();
         var tickAt = Date.now();
         keepAwake();
+        every(1000, lookTick);
         every(2500, function () { writeSave(document.hidden ? "hid" : "on"); });
         if (G.isHost) {
           every(2500, function () { hostBroadcast(true); });       /* 상태 하트비트 (MQTT만) */
@@ -1736,7 +1733,7 @@
       function aimDeg() {
         var m = me();
         if (!m) return 0;
-        return m.angleDeg + 180 - (G.arStage === "calibrate" ? 0 : G.offsetRight);
+        return m.angleDeg + 180 - G.offsetRight;
       }
       function enemies() {
         var m = me();
@@ -1744,7 +1741,7 @@
         return G.players.filter(function (p) { return p.hp > 0 && isEnemy(m, p); });
       }
       function missText(reason) {
-        return reason === "friend" ? "같은 편이에요!" : reason === "out" ? "이미 탈락한 친구예요" : reason === "notready" ? "아직 준비 중인 친구예요" : reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "";
+        return reason === "who" ? "누군지 찾는 중이에요" : reason === "friend" ? "같은 편이에요!" : reason === "out" ? "이미 탈락한 친구예요" : reason === "notready" ? "아직 준비 중인 친구예요" : reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "";
       }
       function refillAmmo() {
         clearTimeout(G.reloadTimer);
@@ -1920,6 +1917,10 @@
                 if (Math.abs(side) > 0.6 && (side > 0 ? 90 : -90) !== holdSide) { holdSide = side > 0 ? 90 : -90; layoutStage(); }
               }
               headingRef = heading;
+              /* 아이폰: 폰 윗변이 가리키는 쪽을 나침반 값과 견줘 북쪽을 안다 */
+              if (typeof e.webkitCompassHeading === "number" && !(e.webkitCompassAccuracy < 0) && e.alpha != null && Math.abs(Math.cos(e.beta * Math.PI / 180)) > 0.5) {
+                learnNorth(e.webkitCompassHeading - deg(Math.atan2(-Math.sin(e.alpha * Math.PI / 180), Math.cos(e.alpha * Math.PI / 180)) ) - (Math.cos(e.beta * Math.PI / 180) < 0 ? 180 : 0));
+              }
               if (calibRef == null) calibRef = heading;
               var target = normDeg(heading - calibRef);
               G.offsetRight = normDeg(G.offsetRight + normDeg(target - G.offsetRight) * 0.35);
@@ -1927,6 +1928,7 @@
             };
           }
           window.addEventListener("deviceorientation", compassHandler);
+          window.addEventListener("deviceorientationabsolute", absoluteHandler); /* 안드로이드 */
           G.compassOn = true;
           return true;
         };
@@ -1951,7 +1953,14 @@
           return Promise.resolve(false);
         }
       }
+      function learnNorth(d) { d = normDeg(d); G.north = G.north === null ? d : normDeg(G.north + normDeg(d - G.north) * 0.05); }
+      function absoluteHandler(e) {
+        if (e.alpha == null || e.beta == null || headingRef == null) return;
+        var h = cameraHeading(e.alpha, e.beta, e.gamma);
+        if (h != null) learnNorth(h - headingRef);
+      }
       function stopCompass() {
+        window.removeEventListener("deviceorientationabsolute", absoluteHandler);
         if (compassHandler) window.removeEventListener("deviceorientation", compassHandler);
         G.compassOn = false;
       }
@@ -2031,7 +2040,7 @@
           busy = true; sentAt = Date.now();
           createImageBitmap(camVideo).then(function (bmp) {
             frameId += 1;
-            sent = { id: frameId, at: Date.now(), aim: aimDeg(), off: G.offsetRight, pitch: G.pitch, stage: G.arStage };
+            sent = { id: frameId, at: Date.now(), aim: aimDeg(), head: calibRef + G.offsetRight, off: G.offsetRight, pitch: G.pitch, stage: G.arStage };
             var w = wants();
             worker.postMessage({ type: "frame", id: frameId, bitmap: bmp, turn: camTurn(), depth: w.depth && has.depth, person: w.person && has.person }, [bmp]);
           }).catch(function () { busy = false; schedule(400); });
@@ -2048,7 +2057,7 @@
           if (m.type === "result") {
             busy = false;
             if (sent && m.id === sent.id && sent.stage === G.arStage) { /* 정면을 맞추기 전에 찍은 화면은 기준이 달라 버린다 */
-              last = { at: sent.at, aim: sent.aim, off: sent.off, pitch: sent.pitch, depth: m.depth, persons: m.persons, ms: m.ms };
+              last = { at: sent.at, aim: sent.aim, head: sent.head, off: sent.off, pitch: sent.pitch, depth: m.depth, persons: m.persons, ms: m.ms };
               if (m.depth) checkWalls(last);
               learnSpots(last);
               updateStageHud();
@@ -2130,46 +2139,34 @@
         var g = viewGeom();
         return g ? tanD(Math.max(-60, Math.min(60, normDeg(r.off - G.offsetRight)))) / g.tx / 2 : 0;
       }
-      /* 누가 어디 있나. 시작할 때 둥글게 선 순서로 카메라 속 사람에게 이름을 붙이고, 그 뒤로는 마지막으로 본 방향에서 이어서 따라간다.
-         G.spots: {playerId: {b 방향(도), v 옮겨 가는 빠르기(도/초), h 화면 속 키, at 본 때}}. 이 폰 안에서만 쓴다 */
-      function spotOf(m, p) { var s = !p.isBot && G.spots[p.id]; return s ? s.b : bearingDeg(m, p); }
+      /* 누가 어디 있나. 둥글게 서거나 순서를 정하지 않는다. 폰마다 본 방향을 1초에 한 번 서로 알려 who.js가 맞춰 본다 */
+      function trackOf(p) { return p.isBot ? null : G.who.find(p.id); }
+      function spotOf(m, p) { var t = trackOf(p); return t ? normDeg(calibRef + m.angleDeg + 180 - t.b) : bearingDeg(m, p); }
       function friendsAround() { return G.players.filter(function (p) { return p.id !== G.myId && !p.isBot && p.connected !== false; }); }
       function learnSpots(r) {
-        var g = viewGeom(), m = me();
-        r.who = [];
-        if (!g || !m || !r.persons) return;
-        if (G.arStage === "calibrate") G.spots = {}; /* 정면을 맞추는 동안은 지금 보는 쪽을 가운데로 치고 매번 새로 찾는다 */
-        var folks = friendsAround(), duel = G.room.mode === "duel";
-        var dets = r.persons.map(function (b) { return { b: r.aim - deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx)), h: b[3] - b[1] }; });
-        /* 오래 못 본 사람일수록 어디 있을지 흐릿하다(wide). 그만큼 안 맞는 정도(cost)를 다르게 매긴다 */
-        var half = deg(Math.atan(g.tx * Math.min(1, g.fx)));
-        var cost = folks.map(function (p) {
-          var s = G.spots[p.id], dt = s ? Math.max(0, (r.at - s.at) / 1000) : 0;
-          var at = s ? s.b + s.v * Math.min(dt, 0.6) : bearingDeg(m, p), wide = s ? Math.min(22, 3 + 9 * dt) : 11;
-          return { miss: Math.abs(normDeg(r.aim - at)) < half - wide ? 2.5 : 0, /* 보여야 할 사람이 안 보임 */
-            to: dets.map(function (d) {
-              var off = Math.abs(normDeg(d.b - at)) / wide, size = s ? Math.log(d.h / s.h) / (0.12 + 0.25 * Math.min(dt, 2)) : 0;
-              return off > 3 ? Infinity : (off * off + Math.min(6, size * size)) / 2 + Math.log(wide);
-            }) };
+        var g = viewGeom();
+        r.tr = [];
+        if (!g || !r.persons) return;
+        r.tr = G.who.see(r.persons.map(function (b) { return { b: r.head + deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx)), h: b[3] - b[1] }; }), r.at, r.head, g.halfX);
+        if (friendsAround().length === 1) nameFriends();
+      }
+      function nameFriends() {
+        var north = G.north || 0, looks = {};
+        if (G.north !== null) Object.keys(G.looks).forEach(function (id) {
+          looks[id] = { at: G.looks[id].at, t: G.looks[id].t.map(function (x) { return [x[0] - north, x[1], x[2]]; }) };
         });
-        /* 전체가 가장 잘 맞는 짝을 고른다(많아야 다섯 명이라 모두 해 본다). 아무와도 안 맞는 네모는 모르는 사람(8)으로 친다 */
-        var best = Infinity, pick = [], now = [];
-        (function go(i, sum, used, left) {
-          if (sum >= best) return;
-          if (i === folks.length) { if (sum + left * 8 < best) { best = sum + left * 8; pick = now.slice(); } return; }
-          cost[i].to.forEach(function (c, j) { if (c < Infinity && !(used & (1 << j))) { now[i] = j; go(i + 1, sum + c, used | (1 << j), left - 1); } });
-          now[i] = -1; go(i + 1, sum + cost[i].miss, used, left);
-        })(0, 0, 0, dets.length);
-        /* 1대1은 상대가 한 명뿐이라, 방향이 많이 어긋났어도 한 사람만 보이면 그 사람이다 */
-        if (duel && folks.length === 1 && pick[0] < 0 && dets.length === 1) pick[0] = 0;
-        folks.forEach(function (p, i) {
-          var j = pick[i];
-          if (j == null || j < 0) return;
-          var d = dets[j], s = G.spots[p.id], dt = s ? (r.at - s.at) / 1000 : 0, v = 0;
-          if (dt > 0.05 && dt < 1.5) v = Math.max(-40, Math.min(40, s.v * 0.5 + normDeg(d.b - s.b) / dt * 0.5));
-          G.spots[p.id] = { b: d.b, v: v, h: d.h, at: r.at };
-          r.who[j] = p.id;
-        });
+        G.who.solve(friendsAround().map(function (p) { return p.id; }), looks, Date.now());
+      }
+      function lookTick() {
+        if (!viewGeom() || !Vision.persons() || friendsAround().length < 2) return;
+        nameFriends();
+        /* 각도와 크기만 보낸다. 영상이나 사진은 보내지 않는다 */
+        if (G.bus && G.north !== null) G.bus.send({ type: "look", playerId: G.myId, t: G.who.report(Date.now()).map(function (x) { return [Math.round(normDeg(x[0] + G.north)), x[1], x[2]]; }) }, { mqttOnly: true });
+        updateStageHud();
+      }
+      function takeLook(msg) {
+        if (typeof msg.playerId !== "string" || !Array.isArray(msg.t)) return;
+        G.looks[msg.playerId] = { at: Date.now(), t: msg.t.slice(0, 8).filter(function (x) { return Array.isArray(x) && isFinite(x[0]) && x[1] > 0 && x[2] >= 0; }) };
       }
       /* 조준점에 걸린 사람. 모르면 null, 아무도 없으면 {see:false}, 있으면 {see:true, who:이름을 아는 사람의 id 또는 null, i:몇 번째 네모} */
       function aimedAt() {
@@ -2180,7 +2177,7 @@
           var w = b[2] - b[0], h = b[3] - b[1], mx = Math.max(0.03, w * 0.35), my = Math.max(0.05, h * 0.25);
           if (0.5 < b[0] + slide - mx || 0.5 > b[2] + slide + mx || 0.5 < b[1] - my || 0.5 > b[3] + my) return;
           var off = Math.abs((b[0] + b[2]) / 2 + slide - 0.5) / w; /* 둘이 겹치면 조준점이 몸 가운데에 더 가까운 쪽 */
-          if (off < near) { near = off; best = { see: true, who: (r.who && r.who[i]) || null, i: i }; }
+          if (off < near) { near = off; best = { see: true, who: (r.tr && r.tr[i] && r.tr[i].who) || null, i: i }; }
         });
         return best;
       }
@@ -2231,12 +2228,11 @@
           return;
         }
         calibRef = headingRef;
-        /* 마지막 화면을 찍은 뒤 폰이 돌아간 만큼 이름표 자리도 옮긴다 */
+        /* 기준을 지금 보는 쪽으로 새로 잡는다. 마지막 화면도 새 기준으로 고쳐 적는다 */
         var seen = Vision.persons(), turned = seen ? normDeg(G.offsetRight - seen.off) : 0;
-        Object.keys(G.spots).forEach(function (id) { G.spots[id].b += turned; });
         if (seen) seen.off = -turned;
         G.offsetRight = 0;
-        G.message = "준비 끝! 친구를 찾아 쏴요";
+        G.message = "시작!";
         Sound.beep(true);
         G.arStage = "playing";
         tellReady();
@@ -2289,8 +2285,8 @@
           (prefillCode ? joinHtml + makeHtml : makeHtml + joinHtml) +
 
           '<section class="card" aria-label="노는 방법"><h2>이렇게 놀아요</h2><ol class="steps">' +
-            '<li><span class="pic">⭕</span>둥글게 서요</li>' +
-            '<li><span class="pic">👀</span>가운데를 봐요</li>' +
+            '<li><span class="pic">🙋</span>떨어져 서요</li>' +
+            '<li><span class="pic">👀</span>한 바퀴 돌아요</li>' +
             '<li><span class="pic">🎯</span>친구를 맞혀요</li>' +
           "</ol></section>" +
           '<section class="card" aria-label="약속"><h2>꼭 지켜요</h2><ul class="steps">' +
@@ -2299,8 +2295,8 @@
             '<li><span class="pic">🧑</span>어른과 함께해요</li>' +
           "</ul></section>" +
           '<details class="card howto"><summary>어른이 읽어 주세요</summary><ul>' +
-            "<li>서로 3~5m 떨어져 서고, 대기실 그림과 같은 순서로 둥글게 서요.</li>" +
-            "<li>시작할 때 카메라에 보인 사람마다 이름표가 붙고, 움직여도 따라가요. 이름이 바뀌었으면 다시 둥글게 서서 「다시 맞추기」를 눌러요.</li>" +
+            "<li>서로 3~5m 떨어져 아무 데나 서요. 순서나 모양은 상관없어요.</li>" +
+            "<li>시작하면 모두 제자리에서 천천히 한 바퀴 돌아요. 폰끼리 서로 본 방향을 맞춰 보고 이름을 찾아요. 이름이 틀리면 ☰에서 「친구 다시 찾기」를 눌러요.</li>" +
             "<li>체력은 100이에요. 한 발에 권총 20, 소총 30, 산탄총 45가 줄어요. 센 총은 다음 발까지 오래 걸려요.</li>" +
             "<li>팀전은 1대3처럼 인원이 달라도 돼요. 방장이 팀을 바꿔 줄 수 있어요.</li>" +
             "<li>봇의 총은 벽 뒤에 숨어 막을 수 있어요.</li>" +
@@ -2395,24 +2391,6 @@
         }).join("");
         return '<ul class="players" aria-label="참가자">' + items + "</ul>";
       }
-      function circleHtml() {
-        var players = sortedPlayers();
-        var n = Math.max(players.length, 1);
-        var duel = G.room.mode === "duel";
-        var seats = players.map(function (p, i) {
-          var angle = ((i * 360) / n - 90) * (Math.PI / 180);
-          var x = 50 - 42 * Math.cos(angle); /* 위에서 본 그림. 조준 계산의 좌우와 맞게 시계 반대 방향으로 앉힌다 */
-          var y = 50 + 42 * Math.sin(angle);
-          return '<div class="seat" style="left:' + x + "%;top:" + y + '%">' +
-            avatarHtml(p, p.id === G.myId ? "me" : "") +
-            '<span class="seat-name">' + esc(p.name) + (p.id === G.myId ? " (나)" : "") + "</span></div>";
-        }).join("");
-        return '<div class="circle" aria-label="자리 배치도"><div class="ring"></div>' +
-          '<div class="center">' + (duel ? "서로 마주" : "가운데를") + "<br>봐요</div>" + seats + "</div>" +
-          '<p class="seat-note">' + (duel
-            ? "서로 마주 보고 서요."
-            : "그림 순서대로 둥글게 서요. 모두 가운데를 봐요.") + "</p>";
-      }
       function eventsHtml() {
         if (!G.events.length) return "";
         var items = G.events.slice(-12).reverse().map(function (e) {
@@ -2474,7 +2452,7 @@
             html += '<p class="banner">다 모였어요! 다섯 걸음 떨어져 마주 봐요.</p>';
           }
           html += pickTeamHtml(m);
-          html += circleHtml();
+          if (G.players.length > 2 || info.mode !== "duel") html += '<p class="banner">🙋 아무 데나 떨어져 서요</p>';
           html += playerListHtml();
           html += '<div class="stack">';
           if (G.isHost) {
@@ -2537,11 +2515,11 @@
         }
         if (G.arStage === "calibrate" && !finished) {
           html += '<div class="calib">' +
-            '<p class="title">' + (duel ? "친구를 가운데에 맞춰요" : "둥글게 서서 가운데를 봐요") + "</p>" +
+            '<p class="title">' + (!friendsAround().length ? "앞을 보고 서요" : duel ? "친구를 비춰요" : "천천히 한 바퀴 돌아요") + "</p>" +
             '<p class="found" id="found" role="status"></p>' +
             (G.message ? '<p class="note" role="status">' + esc(G.message) + "</p>" : "") +
             errors +
-            '<button type="button" class="start" data-action="calibrate">👍 준비됐어요!</button>' +
+            '<button type="button" class="start" data-action="calibrate">👍 바로 시작</button>' +
             '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>' +
           "</div>";
         }
@@ -2554,7 +2532,7 @@
         var muted = Sound.isMuted(), item = function (a, t) { return '<button type="button" data-action="' + a + '"' + (a === "leave" ? ' class="leave"' : "") + ">" + t + "</button>"; };
         html += '<button type="button" class="menu-btn" data-action="menu" aria-label="메뉴" aria-expanded="' + !!G.menuOpen + '">☰</button>';
         if (G.menuOpen) html += '<div class="menu">' + item("menu", "▶ 계속하기") + item("sound", muted ? "🔇 소리 켜기" : "🔊 소리 끄기") +
-          (G.compassOn && G.arStage === "playing" ? item("recalibrate", "🧭 다시 맞추기") : !G.cameraOn && ready ? item("start-ar", "📷 카메라 켜기") : "") +
+          (G.compassOn && G.arStage === "playing" ? item("recalibrate", "🧭 친구 다시 찾기") : !G.cameraOn && ready ? item("start-ar", "📷 카메라 켜기") : "") +
           (G.cameraOn && ready ? item("cover", Vision.info().enabled ? "👁 벽·사람 알아보기 끄기" : "👁 벽·사람 알아보기 켜기") : "") +
           item("leave", "나가기") + "</div>";
         if (ready) html += '<div class="foes" aria-label="남은 상대">👤 <b id="foes-left">' + (m ? enemies().length : 0) + "</b></div>" +
@@ -2683,10 +2661,10 @@
           return '<div class="person-box ' + cls + '" style="left:' + pct(b[0] + slide, g.fx) + "%;top:" + pct(b[1], g.fy) + "%;width:" +
             (b[2] - b[0]) / g.fx * 100 + "%;height:" + (b[3] - b[1]) / g.fy * 100 + '%"><span class="tag">' + label + "</span></div>";
         };
-        var calibrating = G.arStage === "calibrate";
+        var calibrating = G.arStage === "calibrate", canName = G.cameraOn && Vision.info().person && Vision.info().enabled;
         if (seen) seen.persons.forEach(function (b, i) {
-          var p = G.players.filter(function (x) { return x.id === (seen.who || [])[i]; })[0];
-          if (!p) { if (calibrating) named.push(boxHtml(i, "?", "")); return; }
+          var p = G.players.filter(function (x) { return seen.tr && seen.tr[i] && x.id === seen.tr[i].who; })[0];
+          if (!p) { named.push(boxHtml(i, "?", calibrating ? "" : "live")); return; }
           used[p.id] = 1;
           if (calibrating) named.push(boxHtml(i, "✅ " + esc(p.name), "found"));
           else if (p.hp <= 0) return;
@@ -2699,7 +2677,7 @@
         });
         updateFound();
         var html = named.join("") + (calibrating ? [] : enemies()).map(function (p) {
-          if (used[p.id]) return "";
+          if (used[p.id] || (!p.isBot && canName && !trackOf(p))) return ""; /* 아직 못 찾은 사람은 짐작해서 그리지 않는다 */
           var relRight = normDeg(aim - spotOf(m, p));
           if (Math.abs(relRight) > half * 1.04) {
             var onRight = relRight > 0;
@@ -2752,12 +2730,17 @@
       function updateFound() {
         var el = $("#found");
         if (!el) return;
-        var all = friendsAround(), got = all.filter(function (p) { return G.spots[p.id]; }), v = Vision.info();
+        var all = friendsAround(), got = all.filter(function (p) { return trackOf(p); }), v = Vision.info();
         el.classList.toggle("hidden", !all.length || !G.cameraOn || (G.arStage === "playing" && (got.length === all.length || !v.person)));
-        el.textContent = v.state === "loading" ? "👀 친구 찾기 준비 중… " + v.pct + "%"
-          : !v.person || !v.enabled ? "👀 이 폰은 친구를 못 알아봐요. 방향으로 맞혀요"
+        el.textContent = v.state === "loading" ? "👀 준비 중… " + v.pct + "%"
+          : !v.person || !v.enabled ? "이 폰은 친구를 못 알아봐요"
           : got.length === all.length ? "👀 모두 찾았어요!"
-          : "👀 친구 " + got.length + " / " + all.length + (G.arStage === "playing" ? " · 천천히 둘러봐요" : "");
+          : "👀 친구 " + got.length + " / " + all.length;
+        /* 모두 찾으면 단추를 누르지 않아도 시작한다 */
+        if (all.length && got.length === all.length && G.arStage === "calibrate" && !G.foundTimer) G.foundTimer = setTimeout(function () {
+          G.foundTimer = null;
+          if (G.arStage === "calibrate" && G.screen === "room" && friendsAround().every(trackOf)) finishCalibration();
+        }, 1200);
       }
       function afterStageRender() {
         var stage = $("#stage");
@@ -2917,7 +2900,7 @@
           return;
         }
         if (action === "calibrate") { finishCalibration(); return; }
-        if (action === "recalibrate") { G.menuOpen = false; G.arStage = "calibrate"; G.message = ""; renderRoom(); return; }
+        if (action === "recalibrate") { G.menuOpen = false; G.who.reset(); G.arStage = "calibrate"; G.message = ""; renderRoom(); return; }
         if (action === "camera-off") { stopCamera(); renderRoom(); return; }
         if (action === "compass-on") {
           Sound.unlock();

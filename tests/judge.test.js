@@ -1,4 +1,4 @@
-/* 판정 규칙: 준비 전 보호, 방향 보정, 자리 배치 좌우, 팀전 봇, 옛 상태 버리기 */
+/* 판정 규칙: 준비 전 보호, 방향 보정, 알아본 사람만 맞힘, 팀전 봇, 옛 상태 버리기 */
 const assert = require("assert");
 const { start, until, duel } = require("./harness");
 
@@ -20,23 +20,12 @@ const { start, until, duel } = require("./harness");
     /* 1대1에서 방향이 40도 어긋났을 때, 상대가 화면 가운데에 보이면 바로잡힌다 */
     const off = await host.evaluate(() => {
       window.viewGeom = () => ({ tx: 0.625, ty: 0.3, fx: 1, fy: 1, halfX: 32, sw: 800, sh: 400 });
-      G.arStage = "playing"; G.offsetRight = 40;
-      learnSpots({ at: Date.now(), aim: aimDeg(), off: 40, persons: [[0.4, 0.2, 0.6, 0.9, 0.9]] });
+      G.arStage = "playing"; G.offsetRight = 40; calibRef = 0;
+      learnSpots({ at: Date.now(), head: 40, off: 40, persons: [[0.4, 0.2, 0.6, 0.9, 0.9]] });
+      learnSpots({ at: Date.now(), head: 40, off: 40, persons: [[0.4, 0.2, 0.6, 0.9, 0.9]] });
       return [normDeg(aimDeg() - spotOf(me(), enemies()[0])), normDeg(shotAim() - bearingDeg(me(), enemies()[0]))];
     });
     assert(Math.abs(off[0]) < 1 && Math.abs(off[1]) < 1, "보정 뒤에는 상대가 정면: " + off);
-
-    /* 3명: 배치도에서 내 왼쪽에 그린 사람은 조준 화면에서도 왼쪽이어야 한다 */
-    const sides = await host.evaluate(() => {
-      const ps = [0, 120, 240].map((a, i) => ({ angleDeg: a, i }));
-      return ps.slice(1).map((p) => {
-        const screenX = -Math.cos((p.i * 120 - 90) * Math.PI / 180); /* circleHtml의 x */
-        const rel = normDeg(ps[0].angleDeg + 180 - bearingDeg(ps[0], p)); /* +면 화면 오른쪽 */
-        /* 배치도 위쪽에 앉아 아래(가운데)를 보는 사람에게는 그림의 왼쪽이 오른손 쪽이다 */
-        return Math.sign(rel) === -Math.sign(screenX);
-      });
-    });
-    assert.deepStrictEqual(sides, [true, true], "배치도 좌우");
 
     /* 늦게 온 옛 상태는 버린다 */
     const hp = await guest.evaluate(() => {
@@ -45,6 +34,18 @@ const { start, until, duel } = require("./harness");
       return me().hp;
     });
     assert.strictEqual(hp, 70, "옛 상태로 체력이 돌아가지 않는다");
+
+    /* 폰이 알아본 사람만 깎는다. 여럿인데 누군지 모르면 아무도 안 깎는다 */
+    const page = await env.phone("심판", "&n=4");
+    await page.click('[data-action="create"][data-mode="team"]');
+    const judged = await page.evaluate(() => {
+      G.room.status = "playing";
+      G.players = ["red", "red", "blue", "blue"].map((team, i) => ({ id: "p" + i, name: "사람" + i, team, slot: i, angleDeg: i * 90, hp: 100, isBot: false, connected: true, ready: true }));
+      const shot = (who) => { G.lastShotAt = {}; return hostShoot("p0", 180, null, { ar: true, pitch: 0, see: true, who }, "rifle"); };
+      const a = shot("p3"), b = shot("p1"), c = shot(null);
+      return { hit: a.target && a.target.id, reasons: [b.reason, c.reason], hps: G.players.map((p) => p.hp) };
+    });
+    assert.deepStrictEqual(judged, { hit: "p3", reasons: ["friend", "who"], hps: [100, 100, 100, 70] });
 
     /* 팀전: 사람과 같은 편 봇은 상대 봇을 쏜다 */
     const solo = await env.phone("혼자", "&n=3");

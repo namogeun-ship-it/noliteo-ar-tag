@@ -53,6 +53,9 @@
       button:disabled { opacity: 0.5; cursor: default; }
       .wrap { max-width: 48rem; margin: 0 auto; padding: 1.25rem 1rem 7rem; }
       .display { font-family: var(--font-display); font-weight: 400; }
+      .tabs { display: flex; gap: 0.35rem; margin: 0 0 1.1rem; border-radius: 1.1rem; background: var(--surface); padding: 0.3rem; }
+      .tabs a { flex: 1; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; border-radius: 0.85rem; color: var(--dim); font-weight: 800; text-decoration: none; }
+      .tabs a[aria-current] { background: var(--accent); color: var(--on-accent); }
       h1.hero { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.25; margin: 0; font-weight: 400; }
       .lede { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.6; color: var(--dim); }
       .lede, .error, .banner, .desc, .toast, .title, .cap { text-wrap: balance; }
@@ -2287,6 +2290,7 @@
             '<input class="text" id="room-code" inputmode="numeric" maxlength="4" placeholder="숫자 4개" autocomplete="off" value="' + esc(prefillCode) + '">' +
             '<button type="button" data-action="join">들어가기</button></div></section>';
         app.innerHTML =
+          '<nav class="tabs" aria-label="게임 고르기"><a href="./" aria-current="page">🔫 총게임</a><a href="zombie/">🧟 좀비 탈출</a></nav>' +
           '<h1 class="hero">놀이터 AR 태그</h1>' +
           '<p class="lede big">폰으로 친구를 찾아 맞혀요!</p>' +
 

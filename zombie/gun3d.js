@@ -1,4 +1,4 @@
-/* 총게임(noliteo-ar-tag)의 gun3d.js를 옮겨 온 것. 파일 경로와 세로 화면 화각만 다르다.
+/* 총게임(noliteo-ar-tag)의 gun3d.js를 옮겨 온 것. 파일 경로만 다르다.
    화면 앞에 든 3D 총. 카메라 영상 위에 투명한 화면 한 장을 겹쳐 그린다.
    총마다 움직이는 부품(노리쇠·슬라이드·펌프·탄창·방아쇠·두 손)이 이름 붙은 노드로 나뉘어 있다.
    단위는 미터, 앞은 -Z, 위는 +Y */
@@ -200,7 +200,7 @@ export async function create() {
       if (!w || !h) return;
       const s = renderer.getSize(new THREE.Vector2());
       if (s.x === w && s.y === h) return;
-      renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 92 : FOV; /* 세로 화면은 넓게 봐야 총이 다 보인다 */ camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     },
     weapon: function (n, quick) { if (!SPEC[n] || (n === name && !quick && guns[n].holder.visible)) return; name = n; empty = false; show(); act = quick ? null : { kind: "swap", t: 0, dur: 0.4 }; rec.x = rec.v = 0; },
     fire: function (lastRound) { act = { kind: "fire", t: 0, dur: name === "shotgun" ? 0.7 : 0.3 }; empty = !!lastRound; flash.material.rotation = Math.random() * 6.28; rec.v += 34; },

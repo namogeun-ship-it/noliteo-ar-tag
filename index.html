@@ -43,6 +43,7 @@
         color: var(--text);
         font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
         padding-bottom: max(var(--sb), var(--bottom-padding, 0px));
+        word-break: keep-all; overflow-wrap: anywhere; /* 낱말 가운데서 줄이 바뀌지 않게 */
       }
       /* 빠르게 두 번 눌러도 화면이 확대되지 않게 한다 */
       html, body, button, input { touch-action: manipulation; }
@@ -54,6 +55,7 @@
       .display { font-family: var(--font-display); font-weight: 400; }
       h1.hero { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.25; margin: 0; font-weight: 400; }
       .lede { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.6; color: var(--dim); }
+      .lede, .error, .banner, .seat-note, .desc, .toast, .title, .cap { text-wrap: balance; }
       .card { margin-top: 1.25rem; border-radius: 1.5rem; background: var(--surface); padding: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
       .card h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; margin: 0; }
       label.field { display: block; font-size: 0.875rem; font-weight: 700; }
@@ -249,7 +251,7 @@
       .gate .desc { font-size: 0.875rem; line-height: 1.6; opacity: 0.9; margin: 0; }
       .gate .start { width: 100%; max-width: 20rem; border-radius: 1.5rem; background: var(--grass); color: #fff; padding: 1rem; font-family: var(--font-display); font-size: 1.5rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
       .gate .sim, .calib .sim { border-radius: 999px; background: rgb(255 255 255 / 0.15); color: #fff; padding: 0.5rem 1rem; font-size: 0.875rem; font-weight: 700; }
-      .gate .err, .calib .err { margin: 0; font-size: 0.8125rem; font-weight: 700; color: #fca5a5; }
+      .gate .err, .calib .err { margin: 0; font-size: 0.9rem; line-height: 1.6; font-weight: 700; color: #fca5a5; white-space: pre-line; }
       .calib { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; background: rgb(0 0 0 / 0.55); padding: 1rem 1.5rem; padding-bottom: calc(var(--sb) + 1rem); text-align: center; color: #fff; }
       .calib .title { font-family: var(--font-display); font-size: 1.5rem; margin: 0; }
       .calib .desc { font-size: 0.875rem; opacity: 0.9; margin: 0; }
@@ -1519,7 +1521,7 @@
       }
       function resume(d) {
         G.myId = d.id; G.myName = d.name;
-        G.resumed = d.mark === "on" ? "화면이 저절로 꺼졌다가 돌아왔어요. 벽 판정과 3D 총을 끈 가벼운 모드로 이어서 해요." : "하던 판을 이어서 해요.";
+        G.resumed = d.mark === "on" ? "다시 돌아왔어요! 이어서 해요 (가벼운 모드)" : "하던 판을 이어서 해요.";
         if (!d.host) { joinRoom(d.code, "none"); return; }
         G.isHost = true;
         G.joining = false;
@@ -1860,7 +1862,7 @@
         }
         if (streamRef) stopCamera();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          G.cameraError = "이 브라우저에서는 카메라를 켤 수 없어요. 아래 '카메라 없이 해 보기'로 할 수 있어요.";
+          G.cameraError = "여기서는 카메라를 켤 수 없어요\n아래 「카메라 없이 해 보기」를 눌러요";
           return Promise.resolve(false);
         }
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
@@ -1870,7 +1872,7 @@
             return true;
           })
           .catch(function () {
-            G.cameraError = "카메라를 켤 수 없어요. 브라우저에서 카메라 권한을 허용해 주세요. 허용이 어려우면 아래 '카메라 없이 해 보기'로 할 수 있어요.";
+            G.cameraError = "카메라가 꺼져 있어요\n설정에서 카메라를 「허용」으로 바꿔요";
             return false;
           });
       }
@@ -1898,12 +1900,12 @@
       }
       /* 한 번 거절하면 아이폰은 브라우저 앱을 끌 때까지 다시 묻지 않는다 */
       function sensorHelp() {
-        return "방향 센서가 거절된 상태예요. 브라우저 앱을 위로 밀어 완전히 끈 뒤 다시 열고, 「동작 및 방향」 창에서 「허용」을 눌러 주세요. 그래도 안 되면 이 주소를 카카오톡으로 보내 그 링크로 열어 주세요.";
+        return "방향 센서가 꺼져 있어요\n① 브라우저를 완전히 껐다 켜요\n② 창이 뜨면 「허용」을 눌러요\n그래도 안 되면 카카오톡으로 링크를 열어요";
       }
       function startCompass() {
         G.compassError = "";
         var doe = window.DeviceOrientationEvent;
-        var noSensor = "이 기기에서는 방향 센서를 쓸 수 없어서 정면을 맞출 수 없어요. '카메라 없이 해 보기'로 할 수 있어요.";
+        var noSensor = "이 폰은 방향 센서가 없어요\n아래 「카메라 없이 해 보기」를 눌러요";
         if (!doe) {
           G.compassError = noSensor;
           return Promise.resolve(false);
@@ -1946,7 +1948,7 @@
           }).catch(function (e) {
             /* 허용 창이 뜨지도 못한 경우. 다시 누르면 뜬다 */
             var again = e && e.name === "NotAllowedError";
-            G.compassError = again ? "방향 센서 허용 창이 뜨지 않았어요. 초록 단추를 한 번 더 눌러 주세요." : noSensor;
+            G.compassError = again ? "초록 단추를 한 번 더 눌러요" : noSensor;
             return false;
           });
         }

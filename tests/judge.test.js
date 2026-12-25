@@ -18,13 +18,13 @@ const { start, until, duel } = require("./harness");
     await until(guest, () => me().hp === 70, "준비한 뒤에는 맞는다");
 
     /* 1대1에서 방향이 40도 어긋났을 때, 상대가 화면 가운데에 보이면 바로잡힌다 */
-    const drift = await host.evaluate(() => {
+    const off = await host.evaluate(() => {
       window.viewGeom = () => ({ tx: 0.625, ty: 0.3, fx: 1, fy: 1, halfX: 32, sw: 800, sh: 400 });
-      G.offsetRight = 40;
-      for (let i = 0; i < 6; i++) learnDrift({ aim: aimDeg(), persons: [[0.4, 0.2, 0.6, 0.9, 0.9]] });
-      return { drift: G.drift, off: normDeg(aimDeg() - bearingDeg(me(), enemies()[0])) };
+      G.arStage = "playing"; G.offsetRight = 40;
+      learnSpots({ at: Date.now(), aim: aimDeg(), off: 40, persons: [[0.4, 0.2, 0.6, 0.9, 0.9]] });
+      return [normDeg(aimDeg() - spotOf(me(), enemies()[0])), normDeg(shotAim() - bearingDeg(me(), enemies()[0]))];
     });
-    assert(Math.abs(drift.off) < 1, "보정 뒤에는 상대가 정면: " + JSON.stringify(drift));
+    assert(Math.abs(off[0]) < 1 && Math.abs(off[1]) < 1, "보정 뒤에는 상대가 정면: " + off);
 
     /* 3명: 배치도에서 내 왼쪽에 그린 사람은 조준 화면에서도 왼쪽이어야 한다 */
     const sides = await host.evaluate(() => {
@@ -48,8 +48,7 @@ const { start, until, duel } = require("./harness");
 
     /* 팀전: 사람과 같은 편 봇은 상대 봇을 쏜다 */
     const solo = await env.phone("혼자", "&n=3");
-    await solo.click('[data-action="mode"][data-mode="team"]');
-    await solo.click('[data-action="create-mode"]');
+    await solo.click('[data-action="create"][data-mode="team"]');
     await solo.click('[data-action="set-team"][data-team="red"]');
     await solo.click('[data-action="add-bot"][data-team="red"]');
     await solo.click('[data-action="add-bot"][data-team="blue"]');

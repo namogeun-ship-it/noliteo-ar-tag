@@ -62,9 +62,6 @@
         border: 2px solid var(--border); background: var(--bg); color: var(--text);
         padding: 0.55rem 0.75rem; font-size: 1rem; min-height: 2.75rem;
       }
-      .duel-box { margin-top: 1rem; border-radius: 1.5rem; border: 2px solid var(--grass); background: var(--bg); padding: 1rem; }
-      .duel-box h2 { font-size: 1.5rem; }
-      .duel-box p { margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.6; color: var(--dim); }
       .btn {
         display: block; width: 100%; border-radius: 1rem; padding: 1rem;
         font-family: var(--font-display); font-size: 1.25rem; text-align: center;
@@ -86,15 +83,23 @@
       }
       .join-row button { border-radius: 1rem; background: var(--accent); color: var(--on-accent); padding: 0 1.25rem; font-family: var(--font-display); font-size: 1.125rem; }
       .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-      .mode-btn { border-radius: 1rem; padding: 0.75rem; text-align: left; background: var(--bg); }
-      .mode-btn .t { display: block; font-family: var(--font-display); font-size: 1.125rem; }
-      .mode-btn .s { font-size: 0.75rem; opacity: 0.8; }
-      .mode-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
       .team-btn { border-radius: 1rem; padding: 0.6rem; font-weight: 700; background: var(--bg); }
       .team-btn.red[aria-pressed="true"] { background: #ef4444; color: #fff; }
       .team-btn.blue[aria-pressed="true"] { background: #3b82f6; color: #fff; }
       .error { margin-top: 0.75rem; border-radius: 0.75rem; background: #fef2f2; color: #dc2626; padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 700; }
       @media (prefers-color-scheme: dark) { .error { background: #450a0a; color: #fca5a5; } }
+      .lede.big { font-size: 1.1rem; font-weight: 700; }
+      .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
+      .pick { border-radius: 1.25rem; padding: 1rem 0.25rem; background: var(--accent); color: var(--on-accent); text-align: center; }
+      .pick:first-child { background: #15803d; color: #fff; }
+      .pick .pic { display: block; font-size: 1.35rem; line-height: 1.6; white-space: nowrap; letter-spacing: -0.1em; }
+      .pick .t { display: block; font-family: var(--font-display); font-size: 1.4rem; }
+      .pick .s { display: block; font-size: 0.8rem; font-weight: 700; }
+      .card .join-row { margin-top: 0.75rem; }
+      .join-row input::placeholder { letter-spacing: 0.05em; font-size: 1.2rem; }
+      .steps { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; font-weight: 700; font-size: 0.95rem; word-break: keep-all; }
+      .steps .pic { display: block; font-size: 2.2rem; line-height: 1.4; }
+      .howto summary { font-weight: 700; color: var(--dim); cursor: pointer; min-height: 1.75rem; }
       .howto ol, .howto ul { margin: 0.5rem 0 0; padding-left: 1.25rem; font-size: 0.875rem; line-height: 1.7; }
       .howto h2 + ol { margin-bottom: 0.25rem; }
       .howto h2:not(:first-child) { margin-top: 1rem; }
@@ -191,6 +196,10 @@
       .person-box .tag { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 0.3rem; white-space: nowrap; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
       .stage .cover { position: absolute; left: calc(var(--sl) + 0.75rem); top: calc(var(--st) + 11.7rem); z-index: 10; border: 0; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.35rem 0.7rem; font-size: 0.75rem; font-weight: 800; }
       .stage .cover.on { background: #15803d; }
+      .person-box.found { border-color: #4ade80; }
+      .person-box.pal { border-color: #60a5fa; border-style: dashed; }
+      .found { margin: 0; font-size: 1rem; font-weight: 800; color: #fff; }
+      .stage > .found { position: absolute; left: 50%; bottom: calc(var(--sb) + 0.75rem); transform: translateX(-50%); z-index: 10; border-radius: 999px; background: rgb(0 0 0 / 0.6); padding: 0.35rem 0.8rem; font-size: 0.8rem; pointer-events: none; }
       .edge-tag { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; }
       .edge-tag.right { right: 0.5rem; }
       .edge-tag.left { left: 0.5rem; }
@@ -957,7 +966,7 @@
         shownLink: "",
         /* 플레이 화면 로컬 상태 */
         offsetRight: 0,
-        drift: 0,                /* 1대1: 상대가 보일 때마다 배운 방향 어긋남(도) */
+        spots: {},               /* 카메라로 알아본 사람들의 방향 (learnSpots) */
         pitch: 0,                /* 카메라가 위(+)·아래(-)를 본 각도 */
         wall: {},                /* 내 화면에서 봇이 벽에 가린 정도 {botId: {at, vis, hidden, left, right}} */
         coverKey: "",
@@ -1082,7 +1091,14 @@
         var blocked = v && Array.isArray(v.blocked) ? v.blocked : [];
         var duel = G.room.mode === "duel";
         var best = null, bestRank = Infinity, reason = null;
-        G.players.forEach(function (p) {
+        /* 쏜 폰이 조준점의 사람을 알아봤으면 방향 대신 그 사람으로 정한다 */
+        var known = v && v.see === true && typeof v.who === "string" && G.players.filter(function (p) { return p.id === v.who && p.id !== shooterId; })[0];
+        if (known) {
+          if (known.hp <= 0) reason = "out";
+          else if (!isEnemy(shooter, known)) reason = "friend";
+          else if (known.ready === false) reason = "notready";
+          else best = known;
+        } else G.players.forEach(function (p) {
           if (p.hp <= 0 || !isEnemy(shooter, p)) return;
           if (p.ready === false) return;
           var diff = Math.abs(normDeg(aimDeg - bearingDeg(shooter, p)));
@@ -1370,14 +1386,16 @@
           }
           if (G.room.status === "playing") {
             G.message = "";
-            G.drift = 0;
             /* 대기실에 다녀왔으면 자리가 바뀌었을 수 있어 정면을 다시 맞춘다 */
             if (G.prevStatus === "lobby" && G.arStage === "playing") G.arStage = "calibrate";
+            /* 누가 나가서 자리 번호가 바뀌었으면 기억한 방향도 새 번호에 맞춘다 */
+            if (m) Object.keys(G.spots).forEach(function (id) { G.spots[id].b += m.angleDeg - G.myAngle; });
             if (G.prevStatus === "finished") startCountdown(); else refillAmmo();
             tellReady();
           }
         }
         if (G.room) G.prevStatus = G.room.status;
+        if (m) G.myAngle = m.angleDeg;
         if (G.cameraOn) Vision.start();
         if (G.screen === "room") renderRoom();
       }
@@ -1406,7 +1424,7 @@
       /* ---------- 방 만들고 참가하기 ---------- */
       function resetLocalPlay() {
         G.offsetRight = 0;
-        G.drift = 0;
+        G.spots = {};
         G.message = "";
         G.cooldown = false;
         refillAmmo();
@@ -1694,7 +1712,7 @@
         var err = hostCanStart();
         if (err) { G.notice = err; renderRoom(); return; }
         Sound.unlock();
-        hostBeginRound(G.room.mode === "duel" ? "🚀 1대1 시작! 서로 마주 보고 서 주세요" : "🚀 게임 시작! 원의 가운데를 보고 서 주세요");
+        hostBeginRound(G.room.mode === "duel" ? "🚀 1대1 시작!" : "🚀 게임 시작!");
         G.notice = "";
         hostBroadcast(false);
         onStateChanged();
@@ -1723,7 +1741,7 @@
       function aimDeg() {
         var m = me();
         if (!m) return 0;
-        return m.angleDeg + 180 - G.offsetRight + G.drift;
+        return m.angleDeg + 180 - (G.arStage === "calibrate" ? 0 : G.offsetRight);
       }
       function enemies() {
         var m = me();
@@ -1731,7 +1749,7 @@
         return G.players.filter(function (p) { return p.hp > 0 && isEnemy(m, p); });
       }
       function missText(reason) {
-        return reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "빗나갔어요!";
+        return reason === "friend" ? "같은 편이에요!" : reason === "out" ? "이미 탈락한 친구예요" : reason === "notready" ? "아직 준비 중인 친구예요" : reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "빗나갔어요!";
       }
       function refillAmmo() {
         clearTimeout(G.reloadTimer);
@@ -1782,7 +1800,7 @@
           if (G.ammo <= 0) reload();
           renderPlayControls();
         }, WEAPONS[G.weapon].gap);
-        var aim = aimDeg(), view = shotView(), weapon = G.weapon;
+        var aim = shotAim(), view = shotView(), weapon = G.weapon;
         if (G.isHost) {
           var r = hostShoot(G.myId, aim, null, view, weapon);
           if (r) {
@@ -1842,7 +1860,7 @@
         }
         if (streamRef) stopCamera();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          G.cameraError = "이 브라우저에서는 카메라를 켤 수 없어요. 아래 '카메라 없이 시험'으로 할 수 있어요.";
+          G.cameraError = "이 브라우저에서는 카메라를 켤 수 없어요. 아래 '카메라 없이 해 보기'로 할 수 있어요.";
           return Promise.resolve(false);
         }
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
@@ -1852,7 +1870,7 @@
             return true;
           })
           .catch(function () {
-            G.cameraError = "카메라를 켤 수 없어요. 브라우저에서 카메라 권한을 허용해 주세요. 허용이 어려우면 아래 '카메라 없이 시험'으로 할 수 있어요.";
+            G.cameraError = "카메라를 켤 수 없어요. 브라우저에서 카메라 권한을 허용해 주세요. 허용이 어려우면 아래 '카메라 없이 해 보기'로 할 수 있어요.";
             return false;
           });
       }
@@ -1885,7 +1903,7 @@
       function startCompass() {
         G.compassError = "";
         var doe = window.DeviceOrientationEvent;
-        var noSensor = "이 기기에서는 방향 센서를 쓸 수 없어서 정면을 맞출 수 없어요. '카메라 없이 시험하기'로 할 수 있어요.";
+        var noSensor = "이 기기에서는 방향 센서를 쓸 수 없어서 정면을 맞출 수 없어요. '카메라 없이 해 보기'로 할 수 있어요.";
         if (!doe) {
           G.compassError = noSensor;
           return Promise.resolve(false);
@@ -1971,7 +1989,7 @@
       }
       /* 카메라 화면이 실제로 보여 주는 각도. tx·ty는 영상 전체의 반쪽 tan, fx·fy는 그중 화면에 보이는 비율(화면을 꽉 채우느라 잘린다) */
       function viewGeom() {
-        if (!G.cameraOn || G.arStage !== "playing" || !camVideo || !camVideo.videoWidth) return null;
+        if (!G.cameraOn || !looking() || !camVideo || !camVideo.videoWidth) return null;
         var stage = $("#stage");
         if (!stage || !stage.clientWidth) return null;
         var sw = stage.clientWidth, sh = stage.clientHeight, side = camTurn() !== 0;
@@ -1981,6 +1999,7 @@
         g.halfX = deg(Math.atan(g.tx * g.fx));
         return g;
       }
+      function looking() { return G.arStage === "playing" || G.arStage === "calibrate"; }
       function deg(r) { return r * 180 / Math.PI; }
       function tanD(d) { return Math.tan(d * Math.PI / 180); }
 
@@ -1990,7 +2009,7 @@
         var has = { depth: false, person: false }, asked = { depth: false, person: false }, sent = null, last = null, sentAt = 0;
         function wants() {
           var m = me(), w = { depth: false, person: false };
-          if (m) G.players.forEach(function (p) { if (isEnemy(m, p)) w[p.isBot ? "depth" : "person"] = true; });
+          if (m) G.players.forEach(function (p) { if (!p.isBot && p.id !== m.id) w.person = true; else if (isEnemy(m, p)) w.depth = true; });
           return w;
         }
         function start() {
@@ -2013,11 +2032,11 @@
         function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
         function tick() {
           if (!enabled || !G.cameraOn || state === "off" || state === "fail") return;
-          if (state === "loading" || (busy && Date.now() - sentAt < 6000) || !camVideo || camVideo.readyState < 2 || G.arStage !== "playing") { schedule(250); return; }
+          if (state === "loading" || (busy && Date.now() - sentAt < 6000) || !camVideo || camVideo.readyState < 2 || !looking()) { schedule(250); return; }
           busy = true; sentAt = Date.now();
           createImageBitmap(camVideo).then(function (bmp) {
             frameId += 1;
-            sent = { id: frameId, at: Date.now(), aim: aimDeg(), off: G.offsetRight, pitch: G.pitch };
+            sent = { id: frameId, at: Date.now(), aim: aimDeg(), off: G.offsetRight, pitch: G.pitch, stage: G.arStage };
             var w = wants();
             worker.postMessage({ type: "frame", id: frameId, bitmap: bmp, turn: camTurn(), depth: w.depth && has.depth, person: w.person && has.person }, [bmp]);
           }).catch(function () { busy = false; schedule(400); });
@@ -2033,10 +2052,10 @@
           }
           if (m.type === "result") {
             busy = false;
-            if (sent && m.id === sent.id) {
+            if (sent && m.id === sent.id && sent.stage === G.arStage) { /* 정면을 맞추기 전에 찍은 화면은 기준이 달라 버린다 */
               last = { at: sent.at, aim: sent.aim, off: sent.off, pitch: sent.pitch, depth: m.depth, persons: m.persons, ms: m.ms };
               if (m.depth) checkWalls(last);
-              learnDrift(last);
+              learnSpots(last);
               updateStageHud();
             }
             schedule(Math.max(180, Math.min(600, m.ms)));
@@ -2116,31 +2135,73 @@
         var g = viewGeom();
         return g ? tanD(Math.max(-60, Math.min(60, normDeg(r.off - G.offsetRight)))) / g.tx / 2 : 0;
       }
-      /* 1대1에서는 상대가 한 명이라, 카메라에 한 사람만 보이면 그게 상대다. 보이는 자리에 맞춰 어긋난 방향을 바로잡는다.
-         서로 걸어 다녀도 한 번 비출 때마다 다시 맞는다 */
-      function learnDrift(r) {
+      /* 누가 어디 있나. 시작할 때 둥글게 선 순서로 카메라 속 사람에게 이름을 붙이고, 그 뒤로는 마지막으로 본 방향에서 이어서 따라간다.
+         G.spots: {playerId: {b 방향(도), v 옮겨 가는 빠르기(도/초), h 화면 속 키, at 본 때}}. 이 폰 안에서만 쓴다 */
+      function spotOf(m, p) { var s = !p.isBot && G.spots[p.id]; return s ? s.b : bearingDeg(m, p); }
+      function friendsAround() { return G.players.filter(function (p) { return p.id !== G.myId && !p.isBot && p.connected !== false; }); }
+      function learnSpots(r) {
         var g = viewGeom(), m = me();
-        if (!g || !m || !G.room || G.room.mode !== "duel" || !r.persons || r.persons.length !== 1) return;
-        var foe = enemies()[0];
-        if (!foe || foe.isBot) return;
-        var b = r.persons[0], seenAt = deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx));
-        var off = normDeg(seenAt - normDeg(r.aim - bearingDeg(m, foe)));
-        G.drift = normDeg(G.drift + off * 0.6);
+        r.who = [];
+        if (!g || !m || !r.persons) return;
+        if (G.arStage === "calibrate") G.spots = {}; /* 정면을 맞추는 동안은 지금 보는 쪽을 가운데로 치고 매번 새로 찾는다 */
+        var folks = friendsAround(), duel = G.room.mode === "duel";
+        var dets = r.persons.map(function (b) { return { b: r.aim - deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx)), h: b[3] - b[1] }; });
+        /* 오래 못 본 사람일수록 어디 있을지 흐릿하다(wide). 그만큼 안 맞는 정도(cost)를 다르게 매긴다 */
+        var half = deg(Math.atan(g.tx * Math.min(1, g.fx)));
+        var cost = folks.map(function (p) {
+          var s = G.spots[p.id], dt = s ? Math.max(0, (r.at - s.at) / 1000) : 0;
+          var at = s ? s.b + s.v * Math.min(dt, 0.6) : bearingDeg(m, p), wide = s ? Math.min(22, 3 + 9 * dt) : 11;
+          return { miss: Math.abs(normDeg(r.aim - at)) < half - wide ? 2.5 : 0, /* 보여야 할 사람이 안 보임 */
+            to: dets.map(function (d) {
+              var off = Math.abs(normDeg(d.b - at)) / wide, size = s ? Math.log(d.h / s.h) / (0.12 + 0.25 * Math.min(dt, 2)) : 0;
+              return off > 3 ? Infinity : (off * off + Math.min(6, size * size)) / 2 + Math.log(wide);
+            }) };
+        });
+        /* 전체가 가장 잘 맞는 짝을 고른다(많아야 다섯 명이라 모두 해 본다). 아무와도 안 맞는 네모는 모르는 사람(8)으로 친다 */
+        var best = Infinity, pick = [], now = [];
+        (function go(i, sum, used, left) {
+          if (sum >= best) return;
+          if (i === folks.length) { if (sum + left * 8 < best) { best = sum + left * 8; pick = now.slice(); } return; }
+          cost[i].to.forEach(function (c, j) { if (c < Infinity && !(used & (1 << j))) { now[i] = j; go(i + 1, sum + c, used | (1 << j), left - 1); } });
+          now[i] = -1; go(i + 1, sum + cost[i].miss, used, left);
+        })(0, 0, 0, dets.length);
+        /* 1대1은 상대가 한 명뿐이라, 방향이 많이 어긋났어도 한 사람만 보이면 그 사람이다 */
+        if (duel && folks.length === 1 && pick[0] < 0 && dets.length === 1) pick[0] = 0;
+        folks.forEach(function (p, i) {
+          var j = pick[i];
+          if (j == null || j < 0) return;
+          var d = dets[j], s = G.spots[p.id], dt = s ? (r.at - s.at) / 1000 : 0, v = 0;
+          if (dt > 0.05 && dt < 1.5) v = Math.max(-40, Math.min(40, s.v * 0.5 + normDeg(d.b - s.b) / dt * 0.5));
+          G.spots[p.id] = { b: d.b, v: v, h: d.h, at: r.at };
+          r.who[j] = p.id;
+        });
       }
-      /* 조준점에 사람이 있나. 모르면 null */
-      function seePerson() {
+      /* 조준점에 걸린 사람. 모르면 null, 아무도 없으면 {see:false}, 있으면 {see:true, who:이름을 아는 사람의 id 또는 null, i:몇 번째 네모} */
+      function aimedAt() {
         var r = Vision.persons();
         if (!r) return null;
-        var slide = turnedSince(r);
-        return r.persons.some(function (raw) {
-          var b = [raw[0] + slide, raw[1], raw[2] + slide, raw[3]];
-          var mx = Math.max(0.03, (b[2] - b[0]) * 0.35), my = Math.max(0.05, (b[3] - b[1]) * 0.25);
-          return 0.5 >= b[0] - mx && 0.5 <= b[2] + mx && 0.5 >= b[1] - my && 0.5 <= b[3] + my;
+        var slide = turnedSince(r), best = { see: false, who: null, i: -1 }, near = Infinity;
+        r.persons.forEach(function (b, i) {
+          var w = b[2] - b[0], h = b[3] - b[1], mx = Math.max(0.03, w * 0.35), my = Math.max(0.05, h * 0.25);
+          if (0.5 < b[0] + slide - mx || 0.5 > b[2] + slide + mx || 0.5 < b[1] - my || 0.5 > b[3] + my) return;
+          var off = Math.abs((b[0] + b[2]) / 2 + slide - 0.5) / w; /* 둘이 겹치면 조준점이 몸 가운데에 더 가까운 쪽 */
+          if (off < near) { near = off; best = { see: true, who: (r.who && r.who[i]) || null, i: i }; }
         });
+        return best;
+      }
+      /* 방장에게 보내는 방향. 상대가 처음 자리에서 옮겨 간 만큼을 빼서, 방장의 자리표 기준으로 바꾼다 */
+      function shotAim() {
+        var m = me(), aim = aimDeg(), best = 0, near = Infinity;
+        if (m) enemies().forEach(function (p) {
+          var off = Math.abs(normDeg(aim - spotOf(m, p)));
+          if (off < near) { near = off; best = normDeg(bearingDeg(m, p) - spotOf(m, p)); }
+        });
+        return aim + best;
       }
       function shotView() {
         if (!viewGeom()) return null;
-        return { ar: true, pitch: Math.round(G.pitch), see: seePerson(),
+        var a = aimedAt();
+        return { ar: true, pitch: Math.round(G.pitch), see: a && a.see, who: a && a.who,
           blocked: enemies().filter(function (p) { var w = p.isBot && wallOf(p.id); return w && w.hidden; }).map(function (p) { return p.id; }) };
       }
       function updateCoverChip() {
@@ -2178,14 +2239,17 @@
         Sound.unlock();
         if (!G.compassOn || headingRef == null) {
           /* 방향을 아직 못 읽었으면 정면을 맞춘 것으로 치지 않고 이 단계에 남는다 */
-          G.message = "아직 방향을 읽는 중이에요. 폰을 살짝 움직인 뒤 다시 눌러 주세요";
+          G.message = "폰을 살짝 움직이고 다시 눌러요";
           renderRoom();
           return;
         }
         calibRef = headingRef;
+        /* 마지막 화면을 찍은 뒤 폰이 돌아간 만큼 이름표 자리도 옮긴다 */
+        var seen = Vision.persons(), turned = seen ? normDeg(G.offsetRight - seen.off) : 0;
+        Object.keys(G.spots).forEach(function (id) { G.spots[id].b += turned; });
+        if (seen) seen.off = -turned;
         G.offsetRight = 0;
-        G.drift = 0;
-        G.message = "정면 맞추기 완료! 이제 몸을 돌려 조준해요";
+        G.message = "준비 끝! 친구를 찾아 쏴요";
         Sound.beep(true);
         G.arStage = "playing";
         tellReady();
@@ -2193,7 +2257,6 @@
       }
 
       /* ---------- 화면 그리기 ---------- */
-      var homeMode = "solo";
       var prefillCode = "";
       try {
         var qs = new URLSearchParams(window.location.search);
@@ -2220,62 +2283,43 @@
 
       function renderHome(errorText) {
         G.screen = "home";
+        var makeHtml = '<section class="card" aria-label="방 만들기"><h2>🏠 방 만들기</h2><div class="picks">' +
+            [["duel", "🙂🙃", "둘이서", "1대1"], ["solo", "🙂🙃😀", "여럿이", "각자 싸워요"], ["team", "🔴🔵", "팀으로", "편을 나눠요"]].map(function (k) {
+              return '<button type="button" class="pick" data-action="create" data-mode="' + k[0] + '"><span class="pic">' + k[1] + '</span><span class="t">' + k[2] + '</span><span class="s">' + k[3] + "</span></button>";
+            }).join("") + "</div></section>";
+        var joinHtml = '<section class="card" aria-label="친구 방 들어가기"><h2><label for="room-code">🚪 친구 방 들어가기</label></h2><div class="join-row">' +
+            '<input class="text" id="room-code" inputmode="numeric" maxlength="4" placeholder="숫자 4개" autocomplete="off" value="' + esc(prefillCode) + '">' +
+            '<button type="button" data-action="join">들어가기</button></div></section>';
         app.innerHTML =
-          '<h1 class="hero">표식 없이, 방향으로 맞히는<br>놀이터 AR 태그</h1>' +
-          '<p class="lede">링크를 열어 바로 노는 웹게임이에요. 원을 그리고 둘러서서 가운데를 보고 서요. ' +
-          "폰을 돌려 상대를 겨누고 쏘면, 그 방향에 있는 상대 한 명의 체력만 깎입니다. QR도 색깔 조끼도 필요 없어요.</p>" +
+          '<h1 class="hero">놀이터 AR 태그</h1>' +
+          '<p class="lede big">폰으로 친구를 찾아 맞혀요!</p>' +
 
-          (saved ? '<section class="card"><button type="button" class="btn btn-accent btn-big" data-action="resume">▶ 하던 게임 이어 하기 (방 ' + esc(saved.code) + ")</button></section>" : "") +
-          '<section class="card" aria-label="방 만들기와 참가">' +
-            '<label class="field" for="player-name">내 이름</label>' +
-            '<input class="text" id="player-name" maxlength="12" placeholder="예: 민준" autocomplete="off" value="' + esc(G.myName) + '">' +
+          (saved ? '<section class="card"><button type="button" class="btn btn-accent btn-big" data-action="resume">▶ 하던 게임 계속하기</button></section>' : "") +
+          (errorText ? '<p class="error" role="alert">' + esc(errorText) + "</p>" : "") +
+          '<section class="card"><label class="field" for="player-name">내 이름</label>' +
+            '<input class="text" id="player-name" maxlength="12" placeholder="이름을 써요" autocomplete="off" value="' + esc(G.myName) + '"></section>' +
+          /* 친구가 보낸 링크로 왔으면 들어가기를 먼저 보여 준다 */
+          (prefillCode ? joinHtml + makeHtml : makeHtml + joinHtml) +
 
-            '<div class="duel-box">' +
-              "<h2>👨‍👧 아이랑 1대1 시험</h2>" +
-              "<p>폰 2대로 서로 마주 보고 서서 바로 시작해요. 한쪽이 방을 만들면 4자리 코드가 나오고, " +
-              "다른 폰에서는 이 링크를 열어 이름 쓰고 그 코드만 넣으면 참가 끝이에요. 총소리도 나요!</p>" +
-              '<button type="button" class="btn btn-grass btn-big mt" data-action="create-duel">1대1 방 만들기</button>' +
-              '<div class="row mt">' +
-                '<button type="button" class="pill-btn" data-action="sound-test">🔊 총소리 들어보기</button>' +
-                '<span class="hint">안 들리면 무음 모드와 볼륨을 확인해 주세요</span>' +
-              "</div>" +
-            "</div>" +
-
-            '<div class="divider">다른 폰에서 참가하려면</div>' +
-            '<label class="field" for="room-code">방 코드 4자리</label>' +
-            '<div class="join-row">' +
-              '<input class="text" id="room-code" inputmode="numeric" maxlength="4" placeholder="예: 1234" autocomplete="off" value="' + esc(prefillCode) + '">' +
-              '<button type="button" data-action="join">참가</button>' +
-            "</div>" +
-
-            '<div class="divider">여럿이 하려면</div>' +
-            '<div class="grid2" role="group" aria-label="게임 방식">' +
-              '<button type="button" class="mode-btn" data-action="mode" data-mode="solo" aria-pressed="' + (homeMode === "solo") + '">' +
-                '<span class="t">개인전</span><span class="s">최대 6명 · 각자 체력</span></button>' +
-              '<button type="button" class="mode-btn" data-action="mode" data-mode="team" aria-pressed="' + (homeMode === "team") + '">' +
-                '<span class="t">팀전</span><span class="s">최대 6명 · 1대3도 돼요</span></button>' +
-            "</div>" +
-            '<button type="button" class="btn btn-accent mt" data-action="create-mode" id="create-mode-btn">' +
-              (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기</button>" +
-            (errorText ? '<p class="error" role="alert">' + esc(errorText) + "</p>" : "") +
-          "</section>" +
-
-          '<section class="card howto" aria-label="노는 방법과 안전 규칙">' +
-            "<h2>노는 방법</h2>" +
-            "<ol>" +
-              "<li><strong>1대1:</strong> 한쪽이 1대1 방을 만들고 코드를 알려주면, 다른 폰에서 이 링크를 열어 이름과 코드를 넣고 참가해요. 서로 마주 보고 3~5m 떨어져 서요.</li>" +
-              "<li><strong>여럿이:</strong> 모두 원을 그리고 둘러서서 원의 가운데를 보고 서요. 자리 순서가 화면 배치도와 같아야 해요.</li>" +
-              "<li><strong>팀전:</strong> 1대3, 2대4처럼 인원이 달라도 돼요. 방에 들어온 뒤 각자 팀을 골라요. 방장은 다른 사람의 팀도 바꿀 수 있어요. 한 팀이 모두 탈락하면 끝나요.</li>" +
-              '<li>게임이 시작되면 "AR로 시작하기"를 눌러 카메라를 켜고, 정면을 맞춘 뒤 몸을 돌려 상대를 조준점에 넣고 쏘기! 맞힐 때마다 상대 체력이 줄어요.</li>' +
-              '<li>체력 100에서 시작해 0이 되면 탈락해요. 한 발의 피해는 권총 20, 소총 30, 산탄총 45예요. 센 총일수록 다음 발까지 오래 걸려요. 끝나면 방장이 "바로 한 판 더"를 눌러 카메라를 끄지 않고 바로 다시 시작할 수 있어요.</li>' +
-            "</ol>" +
-            "<h2>안전 약속</h2>" +
-            "<ul>" +
-              "<li>뛰면서 화면 보지 않기. 제자리에서 돌며 조준하거나, 천천히만 움직여요.</li>" +
-              "<li>차도·계단·물가 근처에서는 하지 않아요. 놀이 범위를 먼저 정해요.</li>" +
-              "<li>어른이 곁에서 지켜봐요.</li>" +
-            "</ul>" +
-          "</section>";
+          '<section class="card" aria-label="노는 방법"><h2>이렇게 놀아요</h2><ol class="steps">' +
+            '<li><span class="pic">⭕</span>둥글게 서요</li>' +
+            '<li><span class="pic">👀</span>가운데를 봐요</li>' +
+            '<li><span class="pic">🎯</span>친구를 맞혀요</li>' +
+          "</ol></section>" +
+          '<section class="card" aria-label="약속"><h2>꼭 지켜요</h2><ul class="steps">' +
+            '<li><span class="pic">🚶</span>뛰지 않아요</li>' +
+            '<li><span class="pic">🚗</span>찻길은 안 돼요</li>' +
+            '<li><span class="pic">🧑</span>어른과 함께해요</li>' +
+          "</ul></section>" +
+          '<details class="card howto"><summary>어른이 읽어 주세요</summary><ul>' +
+            "<li>서로 3~5m 떨어져 서고, 대기실 그림과 같은 순서로 둥글게 서요.</li>" +
+            "<li>시작할 때 카메라에 보인 사람마다 이름표가 붙고, 움직여도 따라가요. 이름이 바뀌었으면 다시 둥글게 서서 「다시 맞추기」를 눌러요.</li>" +
+            "<li>체력은 100이에요. 한 발에 권총 20, 소총 30, 산탄총 45가 줄어요. 센 총은 다음 발까지 오래 걸려요.</li>" +
+            "<li>팀전은 1대3처럼 인원이 달라도 돼요. 방장이 팀을 바꿔 줄 수 있어요.</li>" +
+            "<li>봇의 총은 벽 뒤에 숨어 막을 수 있어요.</li>" +
+            "<li>처음 한 번 데이터를 많이 받아요(봇이 있으면 30MB쯤). 와이파이를 켜 주세요. 카메라 영상은 폰 밖으로 나가지 않아요.</li>" +
+            "<li>계단·물가 근처에서는 하지 말고, 놀 곳을 먼저 정해 주세요.</li>" +
+          "</ul></details>";
 
         var codeInput = $("#room-code");
         codeInput.addEventListener("input", function () {
@@ -2288,7 +2332,7 @@
       function readName() {
         var v = ($("#player-name").value || "").trim().slice(0, 12);
         if (!v) {
-          renderHome("먼저 이름을 입력해 주세요.");
+          renderHome("이름을 먼저 써 주세요.");
           var input = $("#player-name");
           if (input) input.focus();
           return null;
@@ -2298,30 +2342,16 @@
       }
       function homeAction(btn) {
         var action = btn.getAttribute("data-action");
-        if (action === "sound-test") { soundTest(); return; }
-        if (action === "mode") {
-          homeMode = btn.getAttribute("data-mode");
-          app.querySelectorAll('[data-action="mode"]').forEach(function (b) {
-            b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === homeMode));
-          });
-          $("#create-mode-btn").textContent = (homeMode === "solo" ? "개인전" : "팀전") + " 방 만들기";
-          return;
-        }
         if (action === "resume") { Sound.unlock(); resume(saved); return; }
-        if (action === "create-duel") {
+        if (action === "create") {
           if (!readName()) return;
-          createRoom("duel", "none");
-          return;
-        }
-        if (action === "create-mode") {
-          if (!readName()) return;
-          createRoom(homeMode, "none");
+          createRoom(btn.getAttribute("data-mode"), "none");
           return;
         }
         if (action === "join") {
           if (!readName()) return;
           var code = ($("#room-code").value || "").replace(/\D/g, "");
-          if (code.length !== 4) { renderHome("방 코드는 숫자 4자리예요."); return; }
+          if (code.length !== 4) { renderHome("숫자 4개를 써 주세요."); return; }
           joinRoom(code, "none");
         }
       }
@@ -2393,8 +2423,8 @@
         return '<div class="circle" aria-label="자리 배치도"><div class="ring"></div>' +
           '<div class="center">' + (duel ? "서로 마주" : "가운데를") + "<br>봐요</div>" + seats + "</div>" +
           '<p class="seat-note">' + (duel
-            ? "실제로도 서로 마주 보고 서 주세요. 상대가 정면이에요."
-            : "실제 자리도 이 배치도처럼 원을 그리고, 모두 가운데를 보고 서 주세요.") + "</p>";
+            ? "서로 마주 보고 서요."
+            : "그림 순서대로 둥글게 서요. 모두 가운데를 봐요.") + "</p>";
       }
       function eventsHtml() {
         if (!G.events.length) return "";
@@ -2410,10 +2440,10 @@
           var failed = G.joinFailed;
           app.innerHTML =
             '<div class="center-screen">' +
-              '<p class="big">' + (failed ? "연결이 안 돼요" : "방장을 찾는 중…") + "</p>" +
+              '<p class="big">' + (failed ? "연결이 안 돼요" : "방을 찾고 있어요…") + "</p>" +
               '<p class="lede">' + (failed
-                ? "방 코드 " + esc(G.joinCode) + " 방장과 연결되지 않았어요. 코드가 맞는지, 방장 폰에서 방이 열려 있는지 확인하고 다시 시도해 주세요."
-                : "방장 폰에서 방이 열려 있어야 해요. 코드가 맞는지 확인해 주세요.") + "</p>" +
+                ? "방 코드 " + esc(G.joinCode) + " 방을 못 찾았어요. 숫자가 맞는지 친구에게 물어봐요."
+                : "조금만 기다려요.") + "</p>" +
               '<p style="margin-top:1rem">' + connChipHtml() + "</p>" +
               (failed ? '<button type="button" class="btn btn-grass" style="max-width:16rem;margin:1rem auto 0" data-action="retry-join">🔄 다시 시도</button>' : "") +
               '<button type="button" class="btn btn-surface" style="max-width:16rem;margin:1rem auto 0" data-action="leave">취소하고 처음으로</button>' +
@@ -2443,20 +2473,18 @@
         "</div>";
         if (G.notice) html += '<p class="error" role="alert">' + esc(G.notice) + "</p>";
         if (G.isHost && linkState() !== "ok") {
-          html += '<p class="banner">아직 연결 중이에요. 봇이랑은 바로 시험할 수 있고, 연결되면 다른 폰이 코드로 참가할 수 있어요.</p>';
+          html += '<p class="banner">연결하고 있어요. 조금만 기다려요.</p>';
         }
 
         if (info.status === "lobby") {
-          if (info.mode === "duel" && G.players.length < 2) {
+          if (G.players.length < 2) {
             html += '<div class="big-code">' +
-              '<p class="cap">아이 폰에서 이 링크를 열고 아래 코드를 입력해 참가해 주세요</p>' +
+              '<p class="cap">친구에게 이 숫자를 알려 주세요</p>' +
               '<p class="num">' + esc(info.code) + "</p>" +
-              "<ol><li>아이 폰에서 이 링크를 열어요</li><li>이름을 써요</li><li>위 코드를 넣고 \"참가\"를 눌러요</li></ol>" +
-              '<p class="sub">참가하면 여기에 바로 나타나요. 기다리는 동안 아래에서 총소리를 확인해 보세요.</p>' +
             "</div>";
           }
           if (info.mode === "duel" && G.players.length >= 2) {
-            html += '<p class="banner">둘 다 모였어요! 서로 마주 보고 3~5m 떨어져 서 주세요.</p>';
+            html += '<p class="banner">다 모였어요! 다섯 걸음 떨어져 마주 봐요.</p>';
           }
           html += pickTeamHtml(m);
           html += circleHtml();
@@ -2467,18 +2495,18 @@
             var canStart = G.players.length >= 2 && !short;
             html += '<button type="button" class="btn btn-grass btn-big" data-action="start"' + (canStart ? "" : " disabled") + ">" +
               (!canStart
-                ? (info.mode === "duel" ? "아이 참가를 기다리는 중…" : short ? (teamCount("none") ? "팀 고르는 중… " + teamCount("none") + "명 남음" : "두 팀에 한 명씩은 있어야 해요") : "친구를 기다리는 중…")
+                ? (info.mode === "duel" ? "친구를 기다리는 중…" : short ? (teamCount("none") ? "팀 고르는 중… " + teamCount("none") + "명 남음" : "두 팀에 한 명씩은 있어야 해요") : "친구를 기다리는 중…")
                 : (info.mode === "duel" ? "🚀 1대1 시작!" : info.mode === "team" ? "🚀 " + teamCount("red") + "대" + teamCount("blue") + " 시작!" : "🚀 게임 시작!")) + "</button>";
           } else {
-            html += '<p class="waiting-note">방장이 시작하면 게임이 열려요</p>';
+            html += '<p class="waiting-note">곧 시작해요! 조금만 기다려요</p>';
           }
           var full = G.players.length >= maxPlayers(info.mode);
           if (info.mode === "team") html += '<div class="grid2">' + ["red", "blue"].map(function (t) {
             return '<button type="button" class="btn btn-surface" data-action="add-bot" data-team="' + t + '"' + (full ? " disabled" : "") + ">" + (t === "red" ? "🔴 빨강에 봇" : "🔵 파랑에 봇") + "</button>";
           }).join("") + "</div>";
           else html += '<button type="button" class="btn btn-surface" data-action="add-bot"' + (full ? " disabled" : "") + ">" +
-            (info.mode === "duel" ? "🤖 봇이랑 먼저 1대1 시험하기" : "🤖 봇 추가 (혼자 시험하기)") + "</button>";
-          html += '<button type="button" class="btn btn-surface" data-action="sound-test">🔊 총소리 시험 (두 폰 다 확인해요)</button>';
+            (info.mode === "duel" ? "🤖 봇이랑 해 보기" : "🤖 봇 부르기") + "</button>";
+          html += '<button type="button" class="btn btn-surface" data-action="sound-test">🔊 소리 듣기</button>';
           html += "</div>";
         }
         html += eventsHtml();
@@ -2512,28 +2540,23 @@
 
         if (G.arStage === "gate" && !finished) {
           html += '<div class="gate">' +
-            '<p class="title">카메라를 켜고<br>몸을 돌려 조준해요</p>' +
+            '<p class="title">📱 폰을 옆으로 눕혀요</p>' +
             (G.resumed ? '<p class="note" role="status">' + esc(G.resumed) + "</p>" : "") +
-            '<p class="desc"><strong>📱 폰을 가로로 들어 주세요.</strong> 상대 이름표가 실제 방향에 나타나요. <strong>창이 두 번 뜨면 둘 다 「허용」</strong>을 눌러 주세요(방향 센서, 카메라).</p>' +
-            '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong> 뛰면서 화면 보지 않기! 제자리에서 돌며 조준해요.</p>' +
-            '<p class="desc"><strong>🧱 벽 뒤에 숨을 수 있어요.</strong> 상대 쪽으로 폰을 들었을 때 벽이 가로막으면 맞지 않아요. 처음 한 번 약 30MB를 받으니 와이파이를 켜 주세요.</p>' +
+            '<p class="desc">창이 뜨면 <strong>「허용」</strong>을 눌러요.</p>' +
             errors +
             '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? ' aria-disabled="true" style="opacity:0.5"' : "") + ">" +
-              (G.arBusy ? "켜는 중…" : "📷 AR로 시작하기") + "</button>" +
-            '<button type="button" class="sim" data-action="sim">카메라 없이 시험하기</button>' +
+              (G.arBusy ? "켜는 중…" : "📷 카메라 켜기") + "</button>" +
+            '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>' +
           "</div>";
         }
         if (G.arStage === "calibrate" && !finished) {
           html += '<div class="calib">' +
-            '<p class="title">' + (duel ? "상대를 정면으로 보고 서 주세요" : "원의 가운데를 보고 서 주세요") + "</p>" +
-            '<p class="desc">' + (duel
-              ? "상대를 화면 가운데에 두고 아래 버튼을 누르면, 그 방향이 기준이 돼요."
-              : "가운데를 정면으로 본 상태에서 아래 버튼을 누르면, 그 방향이 기준이 돼요.") + "</p>" +
-            '<p class="desc"><strong>정면을 맞춰야 시작할 수 있어요.</strong></p>' +
+            '<p class="title">' + (duel ? "친구를 가운데에 맞춰요" : "둥글게 서서 가운데를 봐요") + "</p>" +
+            '<p class="found" id="found" role="status"></p>' +
             (G.message ? '<p class="note" role="status">' + esc(G.message) + "</p>" : "") +
             errors +
-            '<button type="button" class="start" data-action="calibrate">🧭 지금이 정면이에요</button>' +
-            '<button type="button" class="sim" data-action="sim">카메라 없이 시험하기</button>' +
+            '<button type="button" class="start" data-action="calibrate">👍 준비됐어요!</button>' +
+            '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>' +
           "</div>";
         }
         if (G.countdown !== null && G.countdown > 0) {
@@ -2545,7 +2568,7 @@
         html += '<div class="top-bar">' +
           '<button type="button" class="leave" data-action="leave">나가기</button>';
         if (G.compassOn && G.arStage === "playing") {
-          html += '<button type="button" data-action="recalibrate">🧭 정면 다시 맞추기</button>';
+          html += '<button type="button" data-action="recalibrate">🧭 다시 맞추기</button>';
         } else if (!G.cameraOn && ready) {
           html += '<button type="button" data-action="start-ar"' + (G.arBusy ? " disabled" : "") + ">📷 AR 켜기</button>";
         }
@@ -2566,7 +2589,7 @@
               '<button type="button" class="to-lobby" data-action="to-lobby">대기실로 돌아가기</button>';
             if (G.notice) html += '<p class="note" role="alert">' + esc(G.notice) + "</p>";
           } else {
-            html += '<p class="note">방장이 "바로 한 판 더"를 누르면 카메라를 끄지 않고 다시 시작해요</p>';
+            html += '<p class="note">방장이 누르면 한 판 더 해요!</p>';
           }
           html += "</div>";
         }
@@ -2579,6 +2602,7 @@
         if (ready) {
           html += '<div class="ammo" id="ammo"><span class="cap" id="ammo-cap"></span><div class="row"><span class="n" id="ammo-n"></span><span class="max">/ ' + MAG + '</span></div><div class="bar"><i></i></div></div>' +
             '<button type="button" class="cover hidden" id="cover-chip" data-action="cover"></button>' +
+            '<p class="found hidden" id="found" role="status"></p>' +
             '<div class="aim-pad">' +
               '<button type="button" class="swap-btn" id="swap-btn" data-action="swap">🔄 총 바꾸기</button>' +
               '<button type="button" data-action="aim-left" aria-label="왼쪽으로 조준">◀</button>' +
@@ -2675,29 +2699,31 @@
         var half = g ? g.halfX : 58;
         var seen = g ? Vision.persons() : null, used = {};
         var slide = seen ? turnedSince(seen) : 0;
-        var pickBox = function (p, rel) {
-          var best = -1, score = Infinity;
-          seen.persons.forEach(function (b, i) {
-            if (used[i]) return;
-            var c = (b[0] + b[2]) / 2 + slide, off = Math.abs(deg(Math.atan((c - 0.5) * 2 * g.tx)) - rel);
-            if (!duel && off > 22) return;
-            var s = duel ? -(b[2] - b[0]) * (b[3] - b[1]) : off;
-            if (s < score) { score = s; best = i; }
-          });
-          if (best >= 0) used[best] = 1;
-          return best >= 0 ? seen.persons[best] : null;
+        var spot = seen && aimedAt(), named = [];
+        /* 카메라에 보이는 사람 둘레에 이름을 붙인다. 정면을 맞추는 동안에는 모르는 사람도 보여 준다 */
+        var boxHtml = function (i, label, cls) {
+          var b = seen.persons[i], pct = function (u, f) { return 50 + (u - 0.5) / f * 100; };
+          return '<div class="person-box ' + cls + '" style="left:' + pct(b[0] + slide, g.fx) + "%;top:" + pct(b[1], g.fy) + "%;width:" +
+            (b[2] - b[0]) / g.fx * 100 + "%;height:" + (b[3] - b[1]) / g.fy * 100 + '%"><span class="tag">' + label + "</span></div>";
         };
-        var html = enemies().map(function (p) {
-          var relRight = normDeg(aim - bearingDeg(m, p));
-          var box = seen && !p.isBot ? pickBox(p, relRight) : null;
-          if (box) {
-            var pct = function (u, f) { return 50 + (u - 0.5) / f * 100; };
-            var hit = seePerson() === true && 0.5 >= box[0] + slide - 0.05 && 0.5 <= box[2] + slide + 0.05;
+        var calibrating = G.arStage === "calibrate";
+        if (seen) seen.persons.forEach(function (b, i) {
+          var p = G.players.filter(function (x) { return x.id === (seen.who || [])[i]; })[0];
+          if (!p) { if (calibrating) named.push(boxHtml(i, "?", "")); return; }
+          used[p.id] = 1;
+          if (calibrating) named.push(boxHtml(i, "✅ " + esc(p.name), "found"));
+          else if (p.hp <= 0) return;
+          else if (!isEnemy(m, p)) named.push(boxHtml(i, "🤝 " + esc(p.name), "pal"));
+          else {
+            var hit = !!spot && spot.i === i;
             if (hit) anyInSight = true;
-            var x0 = pct(box[0] + slide, g.fx), y0 = pct(box[1], g.fy);
-            return '<div class="person-box' + (hit ? " in-sight" : "") + '" style="left:' + x0 + "%;top:" + y0 + "%;width:" +
-              (box[2] - box[0]) / g.fx * 100 + "%;height:" + (box[3] - box[1]) / g.fy * 100 + '%"><span class="tag">' + esc(p.name) + " " + hpTag(p.hp) + "</span></div>";
+            named.push(boxHtml(i, esc(p.name) + " " + hpTag(p.hp), hit ? "in-sight" : ""));
           }
+        });
+        updateFound();
+        var html = named.join("") + (calibrating ? [] : enemies()).map(function (p) {
+          if (used[p.id]) return "";
+          var relRight = normDeg(aim - spotOf(m, p));
           if (Math.abs(relRight) > half * 1.04) {
             var onRight = relRight > 0;
             return '<div class="edge-tag ' + (onRight ? "right" : "left") + '" aria-hidden="true">' +
@@ -2743,6 +2769,17 @@
         var foesLeft = $("#foes-left");
         if (foesLeft) foesLeft.textContent = String(enemies().length);
         renderPlayControls();
+      }
+      /* 친구를 몇 명 찾았는지 */
+      function updateFound() {
+        var el = $("#found");
+        if (!el) return;
+        var all = friendsAround(), got = all.filter(function (p) { return G.spots[p.id]; }), v = Vision.info();
+        el.classList.toggle("hidden", !all.length || !G.cameraOn || (G.arStage === "playing" && (got.length === all.length || !v.person)));
+        el.textContent = v.state === "loading" ? "👀 친구 찾기 준비 중… " + v.pct + "%"
+          : !v.person || !v.enabled ? "👀 이 폰은 친구를 못 알아봐요. 방향으로 맞혀요"
+          : got.length === all.length ? "👀 모두 찾았어요!"
+          : "👀 친구 " + got.length + " / " + all.length + (G.arStage === "playing" ? " · 천천히 둘러봐요" : "");
       }
       function afterStageRender() {
         var stage = $("#stage");

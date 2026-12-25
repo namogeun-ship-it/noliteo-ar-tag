@@ -67,7 +67,7 @@ async function until(page, fn, what, ms) {
 
 async function duel(env) {
   const host = await env.phone("아빠", "&n=1"), guest = await env.phone("아이", "&n=2");
-  await host.click('[data-action="create-duel"]');
+  await host.click('[data-action="create"][data-mode="duel"]');
   const code = await host.evaluate(() => G.room.code);
   await guest.fill("#room-code", code);
   await guest.click('[data-action="join"]');

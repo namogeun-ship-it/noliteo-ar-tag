@@ -60,6 +60,7 @@
       /* 바닥 맞추기 */
       .guide { position: absolute; left: 50%; top: calc(var(--st) + 0.7rem); transform: translateX(-50%); z-index: 3; width: max-content; max-width: 88%; border-radius: 1rem; background: rgb(6 12 8 / 0.78); padding: 0.5rem 1.1rem; text-align: center; font-size: 1.25rem; font-weight: 800; line-height: 1.35; } .guide small { display: block; font-size: 0.95rem; color: var(--dim); }
       .foot { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 0.8rem); z-index: 3; display: flex; justify-content: center; gap: 0.6rem; } .foot button { min-width: 8.5rem; } .foot .go { width: auto; margin: 0; min-height: 3.6rem; min-width: 14rem; }
+      .pose { position: absolute; right: calc(var(--sr) + 0.9rem); top: calc(var(--st) + 4rem); z-index: 3; min-height: 2.75rem; padding: 0 0.7rem; background: rgb(6 12 8 / 0.65); } .pose:active { transform: scale(0.95); }
       #oops { position: fixed; left: 0.75rem; right: 0.75rem; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem); z-index: 20; display: flex; align-items: center; gap: 0.75rem; border-radius: 1rem; background: #7f1d1d; padding: 0.6rem 0.6rem 0.6rem 1rem; font-size: 0.9rem; } #oops span { flex: 1; min-width: 0; user-select: text; -webkit-user-select: text; }
       .lift { position: absolute; right: calc(var(--sr) + 0.9rem); bottom: calc(var(--sb) + 0.9rem); z-index: 3; width: 4.4rem; height: 4.4rem; padding: 0; font-size: 1.9rem; border-radius: 50%; } .up .lift { bottom: calc(var(--sb) + 7.4rem); }
       .pad { position: absolute; right: calc(var(--sr) + 6.4rem); bottom: calc(var(--sb) + 0.8rem); z-index: 1; width: 8rem; height: 8rem; border-radius: 50%; background: rgb(255 255 255 / 0.1); border: 2px solid rgb(255 255 255 / 0.35); touch-action: none; } .pad i { position: absolute; left: 50%; top: 50%; width: 3.4rem; height: 3.4rem; margin: -1.7rem; border-radius: 50%; background: rgb(255 255 255 / 0.55); }
@@ -70,6 +71,7 @@
     <main id="app"></main>
     <script src="../gps/place.js?v=14c1b69c"></script>
     <script src="../gps/link.js?v=99c663b4"></script>
+    <script src="pose.js?v=6b16e3b4"></script>
     <script src="game.js?v=15c267b6"></script>
     <script>
       "use strict";
@@ -177,10 +179,15 @@
       function closeCam() { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; cam.srcObject = null; }
 
       /* ---------- 걸음 세기: 실내에서는 GPS 대신 걸음으로 움직인다. 제자리걸음도 된다 ---------- */
-      var stepAt = 0, steps = [], calm = 9.8, soft = 0, high = false, motionAt = 0;
+      var poser = new Pose(), upWay = null, stepAt = 0, steps = [], calm = 9.8, soft = 0, high = false, motionAt = 0;
       function stepped(e) {
         var a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
         var now = Date.now(), m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z); motionAt = now;
+        if (upWay && now - faceAt < 500) {
+          var h = a.x * upWay[0] + a.y * upWay[1] + a.z * upWay[2]; if (h < 0) h = -h;
+          var p = poser.push((e.timeStamp || now) / 1000, h, A.lift || 0);
+          if (p && A.st === "play" && A.room && !A.paused && (A.autoBad || 0) < 2) setPose(p, "auto");
+        }
         calm += (m - calm) * 0.04; soft += (m - calm - soft) * 0.45;
         if (!high && soft > 1.0 && now - stepAt > 270) {
           high = true;
@@ -236,6 +243,7 @@
         if (x * x + y * y < 0.05) return;
         /* 나침반의 북쪽은 한국에서 진짜 북쪽보다 8~9도 서쪽이다 */
         var fix = (north || 0) - (!A.room && me && me.lat > 32 && me.lat < 40 ? 8.5 : 0), h = Math.atan2(x, y) / R + fix;
+        upWay = [-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)]; /* 폰에서 본 하늘 쪽 */
         A.lift = Math.asin(Math.max(-1, Math.min(1, -Math.cos(b) * Math.cos(g)))) / R; /* 카메라가 위(+)·아래(-)를 본 각도 */
         if (z3) z3.orient(e.alpha - fix, e.beta, e.gamma, turnNow);
         face = face === null ? norm(h) : norm(face + norm(h - face) * 0.3); faceAt = Date.now();
@@ -313,7 +321,7 @@
         }, 100);
       }
       function begin() {
-        var at = A.room ? pad.at : spot(); A.up = false; steps = []; ahead = 0; if (z3) z3.reset(); openCam(); load3d();
+        var at = A.room ? pad.at : spot(); A.up = false; steps = []; ahead = 0; A.autoBad = 0; poser = new Pose(); if (z3) z3.reset(); openCam(); load3d();
         if (!at) { A.st = "walk"; draw(); return; }
         A.run = new Run(A.size, at); A.at = { x: at.x, y: at.y }; A.st = "play"; A.paused = ""; A.last = Date.now(); A.beep = 0; A.told = Date.now(); A.toldExit = Date.now();
         tone(990, 0.4, 0.4); speak(A.room ? "문을 찾아요! " + where(A.run.exit) : "도망쳐요! 탈출 지점 " + where(A.run.exit), true); stayOn(); draw();
@@ -419,8 +427,17 @@
       }
 
       /* ---------- 실내 바닥 맞추기: 바닥 끝을 네 군데 찍으면 좀비가 그 안에서만 걸어 다닌다 ---------- */
-      var EYES = { adult: 1.4, child: 1.05, sit: 0.95 };
-      function floorStart() { A.floor = { eye: EYES[A.who], walls: [] }; A.st = "floor"; A.step = "who"; z3.reset(); z3.marks([]); speak("방바닥을 맞춰요", true); draw(); }
+      /* 서서·앉아서 폰을 드는 높이(m). "앉아서"로 시작한 사람이 일어서면 어른 높이로 본다 */
+      var EYES = { adult: { stand: 1.4, sit: 0.95 }, child: { stand: 1.05, sit: 0.75 }, sit: { stand: 1.4, sit: 0.95 } };
+      function setPose(p, how) {
+        if (!A.floor || A.pose === p) return;
+        A.pose = p; A.floor.eye = EYES[A.who][p]; /* 바닥 끝까지의 거리는 그대로이고 폰 높이만 바뀐다 */
+        if (how === "auto") { A.autoAt = Date.now(); A.say = p === "sit" ? "🪑 앉은 높이로 바꿨어요" : "🧍 선 높이로 바꿨어요"; A.sayAt = Date.now(); buzz(30); }
+        draw();
+      }
+      /* 저절로 바꾼 것을 5초 안에 되돌리면 틀린 것이다. 두 번 틀리면 이번 판에는 단추만 쓴다 */
+      function tapPose() { if (Date.now() - (A.autoAt || 0) < 5000) { A.autoBad = (A.autoBad || 0) + 1; A.autoAt = 0; } setPose(A.pose === "sit" ? "stand" : "sit", "tap"); poser = new Pose(); }
+      function floorStart() { A.pose = A.who === "sit" ? "sit" : "stand"; A.floor = { eye: EYES[A.who][A.pose], walls: [] }; A.st = "floor"; A.step = "who"; z3.reset(); z3.marks([]); speak("방바닥을 맞춰요", true); draw(); }
       /* 지금 가리키는 바닥까지의 거리. 바닥을 안 보고 있으면 null */
       function floorAt() { var d = z3.dir(); if (d.p > -9 || d.p < -80) return null; return { a: d.h, d: Math.min(8, A.floor.eye / Math.tan(-d.p * Math.PI / 180)) }; }
       function freshSide(p) { return p && A.floor.walls.every(function (w) { return Math.abs(norm(w.a - p.a)) > 50; }); }
@@ -454,7 +471,7 @@
       var z3 = null, g3 = null, raf = 0, drawnAt = 0, coolAt = 0;
       function load3d() {
         if (load3d.on) return; load3d.on = true;
-        import("./zombie3d.js?v=fb5ae8f8").then(function (m) { return m.create(); }).then(function (z) { z3 = z; if (A.up) arOn(); return import("./gun3d.js?v=e465d546"); }).then(function (m) { return m.create(); }).then(function (g) { g3 = g; g.weapon("pistol", true); if (A.up) arOn(); })
+        import("./zombie3d.js?v=981400ca").then(function (m) { return m.create(); }).then(function (z) { z3 = z; if (A.up) arOn(); return import("./gun3d.js?v=e465d546"); }).then(function (m) { return m.create(); }).then(function (g) { g3 = g; g.weapon("pistol", true); if (A.up) arOn(); })
           .catch(function (e) { load3d.err = String(e && e.message || e); draw(); });
       }
       function look() {
@@ -549,7 +566,7 @@
         if (A.st === "play") { var sensed = Date.now() - faceAt < 3000, lift = sensed || load3d.err ? "" : btn("lift", A.up ? "🧭" : "🔫", "lift");
           h = '<div class="stage' + (A.up ? " up" : "") + '"><canvas id="radar"' + (A.up ? " hidden" : "") + "></canvas>" +
           (A.up ? '<div class="ar"><div class="cross"><svg viewBox="0 0 40 40" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 3v9M20 28v9M3 20h9M28 20h9"/><circle cx="20" cy="20" r="1.4" fill="currentColor"/></svg></div><div id="tags"></div><div id="sides"></div><div id="fx"></div><canvas id="mini" class="mini"></canvas><div class="ammo" aria-label="남은 탄"></div><button type="button" class="fire" data-act="fire" aria-label="쏘기"></button></div>' : "") +
-          '<div class="info"><div class="top"><span id="time"></span><span id="hearts"></span>' + btn("mute", muted ? "🔇" : "🔊") + '</div><div class="say" id="say"></div></div>' + (A.room && !live() && !A.up ? '<div class="pad"><i></i></div>' : "") + lift +
+          '<div class="info"><div class="top"><span id="time"></span><span id="hearts"></span>' + btn("mute", muted ? "🔇" : "🔊") + '</div><div class="say" id="say"></div></div>' + (A.up && A.room && A.floor ? btn("pose", A.pose === "sit" ? "🪑 앉음" : "🧍 섬", "pose") : "") + (A.room && !live() && !A.up ? '<div class="pad"><i></i></div>' : "") + lift +
           (A.paused ? '<div class="cover"><h2>' + (A.paused === "gps" ? "위치를 찾고 있어요" : "잠깐 멈췄어요") + "</h2><p>" + (A.paused === "gps" ? "하늘이 보이는 곳에 서 있어요" : "좀비도 멈춰 있어요") + '</p><div class="row">' + (A.paused === "hidden" ? btn("resume", "계속하기", "go") : "") + btn("home", "그만하기", "wide") + "</div></div>" : "") + "</div>"; }
         if (A.st === "end") { var R = A.run; h = '<div class="stage"><div class="cover"><h1>' + { safe: "🚪 탈출했어요!", dead: "🧟 좀비가 됐어요", late: "⏰ 시간이 끝났어요" }[R.state] + "</h1><p>" + Math.floor(R.t / 60) + "분 " + Math.floor(R.t % 60) + "초 · " + ("❤️".repeat(R.hearts) || "하트 없음") + "</p>" + friendsHtml() +
           (A.room || A.host ? "" : "<p>방장이 다시 시작할 수 있어요</p>") + '<div class="row">' + (A.room ? btn("room", "한 번 더", "go") + (A.floor ? btn("refloor", "바닥 다시 맞추기", "wide") : "") : A.host ? btn("more", "한 번 더", "go") : "") + btn("home", "처음으로", "wide") + "</div></div></div>"; }
@@ -574,8 +591,9 @@
         if (a === "mute") { muted = !muted; if (muted && window.speechSynthesis) speechSynthesis.cancel(); }
         if (a === "room") return roomStart();
         if (a === "fire") return; /* 손이 닿는 순간 따로 처리한다 */
-        if (/^who-/.test(a)) { A.who = a.slice(4); A.floor.eye = EYES[A.who]; A.step = "tap"; speak("바닥이 끝나는 곳을 맞추고 눌러요", true); }
+        if (/^who-/.test(a)) { A.who = a.slice(4); A.pose = A.who === "sit" ? "sit" : "stand"; A.floor.eye = EYES[A.who][A.pose]; A.step = "tap"; speak("바닥이 끝나는 곳을 맞추고 눌러요", true); }
         if (a === "anyway") { if (z3 && stream && Date.now() - faceAt < 1000 && !A.floor) return floorStart(); return countdown(4000); }
+        if (a === "pose") return tapPose();
         if (a === "mark") return mark();
         if (a === "enough") return floorCheck();
         if (a === "refloor") { if (!z3 || !stream || Date.now() - faceAt > 3000) { A.floor = null; return roomStart(); } return floorStart(); }

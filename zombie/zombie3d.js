@@ -16,7 +16,7 @@ export async function create() {
   const canvas = renderer.domElement; canvas.className = "zombies"; canvas.setAttribute("aria-hidden", "true");
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.1, 80), all = {};
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a917c, 3.6)); const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(2, 5, 2); scene.add(sun);
-  camera.position.y = 1.4;
+  camera.position.y = 1.4; let eyeAt = 1.4;
   const model = await new GLTFLoader().loadAsync(new URL("../assets/zombie.glb?v=ab957163", import.meta.url).href), shadeGeo = new THREE.PlaneGeometry(1.15, 1.15);
   /* 발밑 그림자: 가운데가 짙고 가장자리가 흐리다. 바닥에 붙어 보이게 하는 데 가장 중요하다 */
   const sc = document.createElement("canvas"); sc.width = sc.height = 64; const sx = sc.getContext("2d"), gr = sx.createRadialGradient(32, 32, 3, 32, 32, 31); gr.addColorStop(0, "rgba(0,0,0,.8)"); gr.addColorStop(0.45, "rgba(0,0,0,.42)"); gr.addColorStop(1, "rgba(0,0,0,0)"); sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
@@ -50,8 +50,9 @@ export async function create() {
     /* 화면의 위쪽이 하늘에서 얼마나 기울었나(도). 시험용 */
     tilt() { v.set(0, 1, 0).applyQuaternion(camera.quaternion); return Math.acos(Math.max(-1, Math.min(1, v.y))) / R; },
     resize(w, h, fov) { const s = renderer.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h) renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = fov; camera.updateProjectionMatrix(); },
-    /* 폰 높이(m) */
-    eye(h) { camera.position.y = h; },
+    /* 폰 높이(m). 지금 그리고 있는 높이는 height() */
+    eye(h) { eyeAt = h; },
+    height() { return camera.position.y; },
     /* 보는 곳의 바닥 고리. d가 없으면 숨긴다 */
     spot(a, d) { ring.visible = d != null; if (d != null) ring.position.set(Math.sin(a * R) * d, 0.012, -Math.cos(a * R) * d); },
     /* 찍은 바닥 끝들 */
@@ -59,7 +60,8 @@ export async function create() {
     reset() { Object.keys(all).forEach((k) => { scene.remove(all[k].g); all[k].mats.forEach((m) => m.dispose()); delete all[k]; }); first = true; },
     /* list: [{id, stun, rush, a 방향, m 보이는 거리}]. 거리를 적을 화면 자리(0~1)를 돌려준다 */
     draw(dt, list) {
-      camera.quaternion.slerp(goal, first ? 1 : Math.min(1, dt * 14)); first = false; camera.updateMatrixWorld();
+      camera.quaternion.slerp(goal, first ? 1 : Math.min(1, dt * 14));
+      camera.position.y += (eyeAt - camera.position.y) * (first ? 1 : Math.min(1, dt * 5)); first = false; /* 앉거나 일어설 때 부드럽게 */ camera.updateMatrixWorld();
       const out = [], live = {};
       list.forEach((z) => {
         live[z.id] = 1;

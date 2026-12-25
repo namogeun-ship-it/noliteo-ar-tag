@@ -1,17 +1,17 @@
 /* 게임 도중 한쪽 화면이 새로 열려도 곧바로 다시 이어져야 한다 */
 const assert = require("assert");
-const { start, until, duel, beginSim } = require("./harness");
+const { start, until, duel, begin, camera } = require("./harness");
 
 async function run(who) {
   const env = await start();
   try {
     const { host, guest } = await duel(env);
-    await beginSim(host, guest);
+    await begin(host, guest);
     await host.waitForTimeout(12000); /* 그동안 서로 보낸 메시지가 쌓인다 */
     const page = who === "host" ? host : guest, other = who === "host" ? guest : host;
     await page.reload();
     await until(page, () => G.screen === "room" && G.room && G.room.status === "playing", who + " 이어 하기");
-    await page.click('[data-action="sim"]');
+    await camera(page);
     await other.waitForTimeout(2000);
     const otherHp = who === "host" ? "G.players[1].hp" : "G.players[0].hp";
     await page.evaluate(() => fire());

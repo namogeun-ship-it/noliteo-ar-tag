@@ -3,6 +3,7 @@
    - person: 사람이 보이는 자리(MediaPipe EfficientDet-Lite0, Apache-2.0)
    받는 말: {type:"init", depth, person} / {type:"frame", id, bitmap}
    보내는 말: {type:"progress", pct} / {type:"ready", depth, person} / {type:"result", id, depth, persons, ms} */
+import "./who.js"; /* 옷 색 요약(Who.clothes) */
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/";
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
@@ -126,7 +127,15 @@ function runPerson(bitmap) {
     });
     if (!same) keep.push(a);
   });
-  return keep;
+  return keep.map(function (b) { return b.concat([clothesOf(bitmap, b)]); });
+}
+let wear = null, wearCtx = null;
+function clothesOf(pic, b) {
+  if (!wear) { wear = new OffscreenCanvas(20, 40); wearCtx = wear.getContext("2d", { willReadFrequently: true }); }
+  const x = Math.max(0, b[0]) * pic.width, y = Math.max(0, b[1]) * pic.height, w = Math.min(1, b[2]) * pic.width - x, h = Math.min(1, b[3]) * pic.height - y;
+  if (w < 4 || h < 8) return null;
+  wearCtx.drawImage(pic, x, y, w, h, 0, 0, 20, 40);
+  return self.Who.clothes(wearCtx.getImageData(0, 0, 20, 40).data, 20, 40);
 }
 self.onmessage = async function (ev) {
   const m = ev.data;

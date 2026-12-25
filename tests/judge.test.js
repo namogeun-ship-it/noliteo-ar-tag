@@ -1,6 +1,6 @@
 /* 판정 규칙: 준비 전 보호, 방향 보정, 알아본 사람만 맞힘, 팀전 봇, 옛 상태 버리기 */
 const assert = require("assert");
-const { start, until, duel } = require("./harness");
+const { start, until, duel, camera } = require("./harness");
 
 (async () => {
   const env = await start();
@@ -8,11 +8,12 @@ const { start, until, duel } = require("./harness");
     const { host, guest } = await duel(env);
     await host.click('[data-action="start"]');
     await until(guest, () => G.room.status === "playing", "참가자도 시작");
-    await host.click('[data-action="sim"]');
+    assert.strictEqual(await host.locator('[data-action="sim"]').count(), 0, "친구와 할 때는 카메라 없이 하는 단추가 없다");
+    await camera(host);
     await host.evaluate(() => fire());
     await host.waitForTimeout(800);
     assert.strictEqual(await host.evaluate(() => G.players[1].hp), 100, "정면을 맞추기 전인 상대는 맞지 않는다");
-    await guest.click('[data-action="sim"]');
+    await camera(guest);
     await until(host, () => G.players[1].ready === true, "상대 준비 알림");
     await host.evaluate(() => fire());
     await until(guest, () => me().hp === 70, "준비한 뒤에는 맞는다");
@@ -46,6 +47,11 @@ const { start, until, duel } = require("./harness");
       return { hit: a.target && a.target.id, reasons: [b.reason, c.reason], hps: G.players.map((p) => p.hp) };
     });
     assert.deepStrictEqual(judged, { hit: "p3", reasons: ["friend", "who"], hps: [100, 100, 100, 70] });
+
+    /* 카메라 없이 쏜 총은 친구를 못 맞힌다 */
+    assert.strictEqual(await page.evaluate(() => { G.lastShotAt = {}; return hostShoot("p0", 180, null, null, "rifle").reason; }), "camera");
+    await page.evaluate(() => { G.arStage = "gate"; roomAction("sim"); });
+    assert.strictEqual(await page.evaluate(() => G.arStage), "gate");
 
     /* 팀전: 사람과 같은 편 봇은 상대 봇을 쏜다 */
     const solo = await env.phone("혼자", "&n=3");

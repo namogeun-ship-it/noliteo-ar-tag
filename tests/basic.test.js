@@ -1,12 +1,12 @@
 /* 두 폰: 방 만들기·참가·시작·사격·탈락·탈락 뒤 발사 차단 */
 const assert = require("assert");
-const { start, until, duel, beginSim } = require("./harness");
+const { start, until, duel, begin, camera } = require("./harness");
 
 (async () => {
   const env = await start();
   try {
     const { host, guest } = await duel(env);
-    await beginSim(host, guest);
+    await begin(host, guest);
     for (const hp of [70, 40, 10, 0]) {
       await guest.evaluate(() => fire());
       await until(host, "me() && G.players[1] && G.players[0].hp === " + hp, "방장 체력 " + hp);

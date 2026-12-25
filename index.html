@@ -1080,6 +1080,11 @@
         var blocked = v && Array.isArray(v.blocked) ? v.blocked : [];
         var duel = G.room.mode === "duel";
         var best = null, bestRank = Infinity, reason = null;
+        /* 친구와 할 때 카메라 없이 쏜 총은 무효다 */
+        if (!v && G.players.some(function (p) { return !p.isBot && p.id !== shooterId; })) {
+          hostAddEvent("📷 " + shooter.name + "의 사격은 카메라가 꺼져 있어 무효예요", shooter.id, "miss", shotKey, { reason: "camera" });
+          return { hit: false, target: null, reason: "camera" };
+        }
         /* 쏜 폰이 조준점의 사람을 알아봤으면 방향 대신 그 사람으로 정한다 */
         var known = v && v.see === true && typeof v.who === "string" && G.players.filter(function (p) { return p.id === v.who && p.id !== shooterId; })[0];
         if (known) {
@@ -1380,6 +1385,7 @@
             G.message = "";
             /* 대기실에 다녀왔으면 자리가 바뀌었을 수 있어 정면을 다시 맞춘다 */
             if (G.prevStatus === "lobby" && G.arStage === "playing") G.arStage = "calibrate";
+            if (withFriends() && (G.arStage === "sim" || (G.arStage !== "gate" && !G.cameraOn))) G.arStage = "gate";
             if (G.prevStatus === "finished") startCountdown(); else refillAmmo();
             tellReady();
           }
@@ -1741,7 +1747,7 @@
         return G.players.filter(function (p) { return p.hp > 0 && isEnemy(m, p); });
       }
       function missText(reason) {
-        return reason === "who" ? "누군지 찾는 중이에요" : reason === "friend" ? "같은 편이에요!" : reason === "out" ? "이미 탈락한 친구예요" : reason === "notready" ? "아직 준비 중인 친구예요" : reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "";
+        return reason === "camera" ? "📷 카메라를 켜야 쏠 수 있어요" : reason === "who" ? "누군지 찾는 중이에요" : reason === "friend" ? "같은 편이에요!" : reason === "out" ? "이미 탈락한 친구예요" : reason === "notready" ? "아직 준비 중인 친구예요" : reason === "wall" ? "🧱 벽에 맞았어요!" : reason === "unseen" ? "가려져서 안 보여요!" : "";
       }
       function refillAmmo() {
         clearTimeout(G.reloadTimer);
@@ -1852,7 +1858,7 @@
         }
         if (streamRef) stopCamera();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          G.cameraError = "여기서는 카메라를 켤 수 없어요\n아래 「카메라 없이 해 보기」를 눌러요";
+          G.cameraError = "여기서는 카메라를 켤 수 없어요";
           return Promise.resolve(false);
         }
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
@@ -1895,7 +1901,7 @@
       function startCompass() {
         G.compassError = "";
         var doe = window.DeviceOrientationEvent;
-        var noSensor = "이 폰은 방향 센서가 없어요\n아래 「카메라 없이 해 보기」를 눌러요";
+        var noSensor = "이 폰은 방향 센서가 없어요";
         if (!doe) {
           G.compassError = noSensor;
           return Promise.resolve(false);
@@ -2009,11 +2015,11 @@
 
       /* 벽과 사람 알아보기. 영상은 이 폰의 작업자(vision-worker.js)에만 넘기고 밖으로 보내지 않는다 */
       var Vision = (function () {
-        var worker = null, state = "off", pct = 0, enabled = !LIGHT, busy = false, timer = null, frameId = 0;
+        var worker = null, state = "off", pct = 0, enabled = true, busy = false, timer = null, frameId = 0;
         var has = { depth: false, person: false }, asked = { depth: false, person: false }, sent = null, last = null, sentAt = 0;
         function wants() {
           var m = me(), w = { depth: false, person: false };
-          if (m) G.players.forEach(function (p) { if (!p.isBot && p.id !== m.id) w.person = true; else if (isEnemy(m, p)) w.depth = true; });
+          if (m) G.players.forEach(function (p) { if (!p.isBot && p.id !== m.id) w.person = true; else if (isEnemy(m, p)) w.depth = !LIGHT; }); /* 가벼운 모드에서는 무거운 벽 판정만 끈다 */
           return w;
         }
         function start() {
@@ -2142,13 +2148,15 @@
       /* 누가 어디 있나. 둥글게 서거나 순서를 정하지 않는다. 폰마다 본 방향을 1초에 한 번 서로 알려 who.js가 맞춰 본다 */
       function trackOf(p) { return p.isBot ? null : G.who.find(p.id); }
       function spotOf(m, p) { var t = trackOf(p); return t ? normDeg(calibRef + m.angleDeg + 180 - t.b) : bearingDeg(m, p); }
+      /* 친구와 할 때는 카메라가 꼭 있어야 한다. 카메라 없이는 혼자 봇과 연습할 때만 된다 */
+      function withFriends() { return G.players.some(function (p) { return !p.isBot && p.id !== G.myId; }); }
       function friendsAround() { return G.players.filter(function (p) { return p.id !== G.myId && !p.isBot && p.connected !== false; }); }
       function learnSpots(r) {
         var g = viewGeom();
         r.tr = [];
         if (!g || !r.persons) return;
-        r.tr = G.who.see(r.persons.map(function (b) { return { b: r.head + deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx)), h: b[3] - b[1] }; }), r.at, r.head, g.halfX);
-        if (friendsAround().length === 1) nameFriends();
+        r.tr = G.who.see(r.persons.map(function (b) { return { b: r.head + deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx)), h: b[3] - b[1], c: b[5] || null }; }), r.at, r.head, g.halfX);
+        if (friendsAround().length === 1 || G.who.fresh) nameFriends();
       }
       function nameFriends() {
         var north = G.north || 0, looks = {};
@@ -2212,17 +2220,22 @@
           return (compass ? startCamera() : Promise.resolve(false)).then(function (cam) {
             G.arBusy = false;
             /* 정면을 맞춰야만 시작한다. 방향 센서를 못 쓰면 드래그로 넘어가지 않고 첫 화면에 남아 이유를 보여 준다 */
-            G.arStage = compass ? "calibrate" : "gate";
-            if (cam && compass) Vision.start();
+            var ok = compass && (cam || !withFriends());
+            if (compass && !ok) stopCompass();
+            G.arStage = ok ? "calibrate" : "gate";
+            if (cam && ok) Vision.start();
             G.message = "";
             renderRoom();
           });
         });
       }
-      function finishCalibration() {
+      function finishCalibration(tries) {
         Sound.unlock();
         if (!G.compassOn || headingRef == null) {
           /* 방향을 아직 못 읽었으면 정면을 맞춘 것으로 치지 않고 이 단계에 남는다 */
+          /* 켜자마자 누르면 첫 센서 값이 오기 전일 수 있다. 값이 오는 대로 저절로 시작한다 */
+          tries = tries || 0;
+          if (G.compassOn && tries < 10) { setTimeout(function () { if (G.arStage === "calibrate" && G.screen === "room") finishCalibration(tries + 1); }, 200); return; }
           G.message = "폰을 살짝 움직이고 다시 눌러요";
           renderRoom();
           return;
@@ -2301,6 +2314,8 @@
             "<li>팀전은 1대3처럼 인원이 달라도 돼요. 방장이 팀을 바꿔 줄 수 있어요.</li>" +
             "<li>봇의 총은 벽 뒤에 숨어 막을 수 있어요.</li>" +
             "<li>처음 한 번 데이터를 많이 받아요(봇이 있으면 30MB쯤). 와이파이를 켜 주세요. 카메라 영상은 폰 밖으로 나가지 않아요.</li>" +
+            "<li>친구와 할 때는 모두 카메라를 허용해야 해요. 카메라 없이는 혼자 봇과 연습만 할 수 있어요.</li>" +
+            "<li>친구를 잘 구분하려고 옷 색을 폰이 잠깐 기억해요. 폰 밖으로 보내지 않고, 게임이 끝나면 지워져요.</li>" +
             "<li>계단·물가 근처에서는 하지 말고, 놀 곳을 먼저 정해 주세요.</li>" +
           "</ul></details>";
 
@@ -2510,7 +2525,7 @@
             errors +
             '<button type="button" class="start" data-action="start-ar"' + (G.arBusy ? ' aria-disabled="true" style="opacity:0.5"' : "") + ">" +
               (G.arBusy ? "켜는 중…" : "📷 카메라 켜기") + "</button>" +
-            '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>' +
+            (withFriends() ? "" : '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>') +
           "</div>";
         }
         if (G.arStage === "calibrate" && !finished) {
@@ -2520,7 +2535,7 @@
             (G.message ? '<p class="note" role="status">' + esc(G.message) + "</p>" : "") +
             errors +
             '<button type="button" class="start" data-action="calibrate">👍 바로 시작</button>' +
-            '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>' +
+            (withFriends() ? "" : '<button type="button" class="sim" data-action="sim">카메라 없이 해 보기</button>') +
           "</div>";
         }
         if (G.countdown !== null && G.countdown > 0) {
@@ -2533,7 +2548,7 @@
         html += '<button type="button" class="menu-btn" data-action="menu" aria-label="메뉴" aria-expanded="' + !!G.menuOpen + '">☰</button>';
         if (G.menuOpen) html += '<div class="menu">' + item("menu", "▶ 계속하기") + item("sound", muted ? "🔇 소리 켜기" : "🔊 소리 끄기") +
           (G.compassOn && G.arStage === "playing" ? item("recalibrate", "🧭 친구 다시 찾기") : !G.cameraOn && ready ? item("start-ar", "📷 카메라 켜기") : "") +
-          (G.cameraOn && ready ? item("cover", Vision.info().enabled ? "👁 벽·사람 알아보기 끄기" : "👁 벽·사람 알아보기 켜기") : "") +
+          (G.cameraOn && ready && (!withFriends() || !Vision.info().enabled) ? item("cover", Vision.info().enabled ? "👁 벽·사람 알아보기 끄기" : "👁 벽·사람 알아보기 켜기") : "") +
           item("leave", "나가기") + "</div>";
         if (ready) html += '<div class="foes" aria-label="남은 상대">👤 <b id="foes-left">' + (m ? enemies().length : 0) + "</b></div>" +
           '<div class="myhp" aria-label="내 체력"><b id="my-hp"></b><span class="hpbar"><i id="my-hpbar"></i></span><span id="cover-chip" class="hidden" title="벽 뒤에 숨음">🛡️</span></div>';
@@ -2890,6 +2905,7 @@
         if (action === "aim-right") { G.offsetRight = normDeg(G.offsetRight + 15); updateStageHud(); return; }
         if (action === "start-ar") { startAr(); return; }
         if (action === "sim") {
+          if (withFriends()) return;
           /* 시험 모드는 이름 그대로 카메라·방향 센서 없이 드래그로 조준한다(정면 맞추기 예외) */
           stopCamera();
           stopCompass();

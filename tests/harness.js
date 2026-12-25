@@ -40,14 +40,19 @@ function makeBroker() {
 
 async function start() {
   const server = await serve();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const brokers = { emqx: makeBroker(), hivemq: makeBroker() };
   const url = "http://127.0.0.1:" + server.address().port + "/";
   async function phone(name, query) {
-    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, permissions: ["camera"] });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    /* 센서 허용과 움직이지 않는 방향 센서를 흉내 낸다 */
+    await page.addInitScript(() => {
+      DeviceOrientationEvent.requestPermission = () => Promise.resolve("granted");
+      setInterval(() => window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 90, beta: 0, gamma: -90 })), 100);
+    });
     await page.route(/fonts\.(googleapis|gstatic)\.com|ntfy\.sh|cdn\.jsdelivr\.net/, (r) => r.abort());
     await page.routeWebSocket(/broker\.emqx\.io/, brokers.emqx);
     await page.routeWebSocket(/broker\.hivemq\.com/, brokers.hivemq);
@@ -76,10 +81,17 @@ async function duel(env) {
   return { host, guest, code };
 }
 
-async function beginSim(host, guest) {
-  await host.click('[data-action="start"]');
-  await until(guest, () => G.room.status === "playing", "참가자도 시작");
-  for (const p of [host, guest]) await p.click('[data-action="sim"]');
+/* 카메라를 켜고 바로 시작한다 */
+async function camera(page) {
+  await page.click('[data-action="start-ar"]');
+  await page.click('[data-action="calibrate"]');
+  await until(page, () => G.arStage === "playing" && !!viewGeom(), "카메라 켜고 시작");
 }
 
-module.exports = { start, until, duel, beginSim };
+async function begin(host, guest) {
+  await host.click('[data-action="start"]');
+  await until(guest, () => G.room.status === "playing", "참가자도 시작");
+  for (const p of [host, guest]) await camera(p);
+}
+
+module.exports = { start, until, duel, begin, camera };

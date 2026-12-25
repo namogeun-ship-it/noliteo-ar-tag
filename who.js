@@ -8,7 +8,36 @@
   function norm(d) { d = d % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
 
   function Who() { this.reset(); }
-  Who.prototype.reset = function () { this.tracks = []; this.nextId = 1; };
+  Who.prototype.reset = function () { this.tracks = []; this.nextId = 1; this.wear = {}; }; /* wear: 이름을 찾은 사람의 옷 색. 이 폰 안에만 있고 새 게임이면 지운다 */
+
+  /* 사람 네모에서 옷 색 요약(윗옷 11칸 + 아래옷 11칸: 색깔 8, 검정·회색·흰색 3)을 만든다. px는 RGBA. 얼굴이나 모양은 남지 않는다 */
+  Who.clothes = function (px, w, h) {
+    var out = [];
+    [[0.2, 0.48], [0.56, 0.85]].forEach(function (part) {
+      var bin = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sum = 0;
+      for (var y = Math.floor(h * part[0]); y < h * part[1]; y++) for (var x = Math.floor(w * 0.3); x < w * 0.7; x++) {
+        var i = (y * w + x) * 4, r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255, hi = Math.max(r, g, b), lo = Math.min(r, g, b), c = hi - lo;
+        var sat = hi > 0 ? c / hi : 0, color = Math.max(0, Math.min(1, (sat - 0.15) / 0.25)) * Math.max(0, Math.min(1, (hi - 0.08) / 0.12));
+        if (color > 0) { /* 이웃한 두 칸에 나눠 담아 빛이 조금 달라도 크게 바뀌지 않게 */
+          var hue = (hi === r ? (g - b) / c + 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4) % 6 / 6 * 8, k = Math.floor(hue), f = hue - k;
+          bin[k % 8] += color * (1 - f); bin[(k + 1) % 8] += color * f;
+        }
+        var v = Math.min(1.999, hi * 2), n = Math.floor(v);
+        bin[8 + n] += (1 - color) * (1 - (v - n)); bin[9 + n] += (1 - color) * (v - n);
+        sum += 1;
+      }
+      bin.forEach(function (q) { out.push(sum ? Math.round(q / sum * 1000) / 1000 : 0); });
+    });
+    return out;
+  };
+  /* 두 옷 색이 얼마나 다른가. 0 같음 ~ 1 전혀 다름 */
+  function unlike(a, b) {
+    var s = 0;
+    for (var i = 0; i < 22; i++) s += Math.sqrt(a[i] * b[i]);
+    return Math.sqrt(Math.max(0, 1 - s / 2));
+  }
+  function colorCost(a, b, most) { if (!a || !b) return 0; var d = unlike(a, b) / 0.28; return Math.min(most, d * d / 2); }
+  function blend(a, b, k) { return a ? a.map(function (v, i) { return v + (b[i] - v) * k; }) : b; }
 
   /* 한 화면에 보인 사람들(dets: [{b, h}])을 앞서 본 사람과 잇는다. facing 내가 보는 쪽, half 화각의 반. 돌려주는 값: 네모마다 이어진 사람 */
   Who.prototype.see = function (dets, at, facing, half) {
@@ -18,7 +47,7 @@
       var dt = Math.max(0, (at - t.at) / 1000), p = t.b + t.v * Math.min(dt, 0.6), wide = Math.min(22, 3 + 9 * dt);
       return { miss: Math.abs(norm(facing - p)) < half - wide ? 2.5 : 0, to: dets.map(function (d) {
         var off = Math.abs(norm(d.b - p)) / wide, size = Math.log(d.h / t.h) / (0.12 + 0.25 * Math.min(dt, 2));
-        return off > 3 ? Infinity : (off * off + Math.min(6, size * size)) / 2 + Math.log(wide);
+        return off > 3 ? Infinity : (off * off + Math.min(6, size * size)) / 2 + Math.log(wide) + colorCost(t.c, d.c, 4);
       }) };
     });
     var best = Infinity, pick = [], now = [];
@@ -34,12 +63,13 @@
       if (!d) return;
       var dt = (at - t.at) / 1000;
       t.v = dt > 0.05 && dt < 1.5 ? Math.max(-40, Math.min(40, t.v * 0.5 + norm(d.b - t.b) / dt * 0.5)) : 0;
-      t.b = norm(d.b); t.h = d.h; t.at = at; t.n += 1;
+      t.b = norm(d.b); t.h = d.h; t.at = at; t.n += 1; if (d.c) t.c = blend(t.c, d.c, 0.3);
       out[pick[i]] = t;
     });
+    this.fresh = out.some(function (t) { return t && t.n === 2; }); /* 새로 나타난 사람이 있으면 바로 이름을 찾아 본다 */
     dets.forEach(function (d, j) {
       if (out[j]) return;
-      out[j] = { id: self.nextId++, b: norm(d.b), h: d.h, v: 0, at: at, n: 1, who: null, e: {} };
+      out[j] = { id: self.nextId++, b: norm(d.b), h: d.h, c: d.c || null, v: 0, at: at, n: 1, who: null, e: {} };
       self.tracks.push(out[j]);
     });
     return out;
@@ -92,7 +122,7 @@
         chosen[i] = -1; go(i + 1, used); return;
       }
       var sum = 0;
-      for (var k = 0; k < ts.length; k++) sum += chosen[k] < 0 ? NONE : misfit(chosen[k], k);
+      for (var k = 0; k < ts.length; k++) sum += chosen[k] < 0 ? NONE : misfit(chosen[k], k) + colorCost(ts[k].c, self.wear[ids[chosen[k]]], 5);
       for (k = 0; k < ts.length; k++) { var col = chosen[k] < 0 ? ids.length : chosen[k]; if (sum < table[k][col]) table[k][col] = sum; }
     })(0, 0);
     /* 한 번의 계산에 휘둘리지 않게 조금씩 섞고, 둘째와 차이가 날 때만 이름을 정한다 */
@@ -109,8 +139,10 @@
       if (c.gap < 0.5) return;
       self.tracks.forEach(function (t) { if (t !== c.t && t.who === c.id) t.who = null; });
       c.t.who = c.id;
+      /* 이름이 확실할 때만 옷 색을 외운다 */
+      if (c.gap > 2.5 && c.t.c && at - c.t.at < 1000) self.wear[c.id] = blend(self.wear[c.id], c.t.c, 0.15);
     });
   };
   Who.prototype.find = function (id) { return this.tracks.filter(function (t) { return t.who === id; })[0] || null; };
   if (typeof module === "object" && module.exports) module.exports = Who; else root.Who = Who;
-})(this);
+})(typeof globalThis === "object" ? globalThis : self);

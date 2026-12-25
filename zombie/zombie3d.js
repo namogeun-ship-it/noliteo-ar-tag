@@ -17,7 +17,7 @@ export async function create() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.1, 80), all = {};
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a917c, 3.6)); const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(2, 5, 2); scene.add(sun);
   camera.position.y = 1.4;
-  const model = await new GLTFLoader().loadAsync(new URL("../assets/zombie.glb", import.meta.url).href), shadeGeo = new THREE.PlaneGeometry(1.15, 1.15);
+  const model = await new GLTFLoader().loadAsync(new URL("../assets/zombie.glb?v=ab957163", import.meta.url).href), shadeGeo = new THREE.PlaneGeometry(1.15, 1.15);
   /* 발밑 그림자: 가운데가 짙고 가장자리가 흐리다. 바닥에 붙어 보이게 하는 데 가장 중요하다 */
   const sc = document.createElement("canvas"); sc.width = sc.height = 64; const sx = sc.getContext("2d"), gr = sx.createRadialGradient(32, 32, 3, 32, 32, 31); gr.addColorStop(0, "rgba(0,0,0,.8)"); gr.addColorStop(0.45, "rgba(0,0,0,.42)"); gr.addColorStop(1, "rgba(0,0,0,0)"); sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
   const shadeTex = new THREE.CanvasTexture(sc);

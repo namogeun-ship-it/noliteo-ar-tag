@@ -7,7 +7,7 @@
      first 첫 좀비까지, doors 찾아야 할 문 수(찾을 때마다 다른 곳으로 옮겨 간다). 영역의 가운데는 늘 {0, 0}이다 */
   var SIZE = {
     /* 실내: GPS 대신 걸음을 세므로 자리가 정확하다. 그래서 모든 거리를 줄였다. 제자리걸음으로도 된다 */
-    room: { name: "실내", from: 5, to: 6.5, time: 150, zone: 7.5, last: 5, count: 3, first: 4, each: 18, born: 6, touch: 1.2, hold: 2, reach: 1.2, slow: 0.18, fast: 0.28, run: 1.9, view: 8, doors: 4 },
+    room: { name: "실내", from: 5, to: 6.5, time: 150, zone: 7.5, last: 5, count: 3, first: 4, each: 14, born: 6, touch: 1.2, hold: 2, reach: 1.2, slow: 0.18, fast: 0.28, run: 1.9, view: 8, doors: 5 },
     small: { name: "짧게", from: 40, to: 80, time: 180, zone: 100, last: 14, count: 3, first: 8, each: 16, born: 32, touch: 8, hold: 3, reach: 8, slow: 0.7, fast: 1.05, run: 2.3, view: 48, doors: 1 },
     big: { name: "보통", from: 80, to: 150, time: 300, zone: 180, last: 14, count: 4, first: 8, each: 25, born: 42, touch: 8, hold: 3, reach: 8, slow: 0.7, fast: 1.05, run: 2.3, view: 48, doors: 1 }
   };
@@ -115,23 +115,36 @@
     this.zombies.forEach(function (z) { var g = gap(z, me); if (g < d) { d = g; best = z; } });
     return best && { z: best, m: d };
   };
-  /* 카메라가 보는 쪽(heading 북쪽 기준, pitch 위가 +)의 한가운데에 걸린 좀비. 여럿이면 가까운 쪽 */
-  P.aim = function (heading, pitch) {
-    var me = this.me, best = null, bd = this.S.born, deg = 180 / Math.PI;
+  /* 실내에서 좀비를 방 안 바닥에만 세운다. floor: {eye 폰 높이, walls: [{a 방향, d 바닥 끝까지}]}
+     판은 15m인데 방은 2~3m라, 그대로 그리면 벽 너머 바닥에 서서 떠 보인다. 가장 먼 곳을 바닥 끝에 맞추고 그 안에서 다가오게 줄인다 */
+  Run.edge = function (floor, a) {
+    var best = 6;
+    floor.walls.forEach(function (w) { var c = Math.cos((w.a - a) * Math.PI / 180); if (c > 0.2 || floor.walls.length === 1) best = Math.min(best, w.d / Math.max(c, 0.75)); });
+    return Math.max(1.3, best - 0.3);
+  };
+  P.shown = function (z, floor) {
+    var x = z.x - this.me.x, y = z.y - this.me.y, d = Math.hypot(x, y), a = Math.atan2(x, y) * 180 / Math.PI;
+    if (!floor) return { m: d, a: a };
+    var S = this.S, end = Run.edge(floor, a), near = Math.min(1, end * 0.6);
+    return { a: a, m: d <= S.touch ? near * d / S.touch : near + (end - near) * Math.min(1, (d - S.touch) / (S.born - S.touch)) };
+  };
+  /* 카메라가 보는 쪽(heading 북쪽 기준, pitch 위가 +)의 한가운데에 걸린 좀비. 여럿이면 가까운 쪽. 보이는 자리로 판정한다 */
+  P.aim = function (heading, pitch, floor) {
+    var self = this, me = this.me, best = null, bd = this.S.born, deg = 180 / Math.PI, eye = floor ? floor.eye : 1.4;
     this.zombies.forEach(function (z) {
       var d = gap(z, me); if (d > bd) return;
-      var off = Math.abs(((Math.atan2(z.x - me.x, z.y - me.y) * deg - heading + 540) % 360 + 360) % 360 - 180), m = Math.max(d, 1);
-      if (off > Math.atan(0.5 / m) * deg + 1.5 || pitch > Math.atan(0.4 / m) * deg + 2 || pitch < -Math.atan(1.4 / m) * deg - 2) return;
+      var p = self.shown(z, floor), m = Math.max(p.m, 0.6), off = Math.abs(((p.a - heading + 540) % 360 + 360) % 360 - 180);
+      if (off > Math.atan(0.4 / m) * deg + 1.5 || pitch > Math.atan((1.8 - eye) / m) * deg + 2 || pitch < -Math.atan(eye / m) * deg - 2) return;
       best = z; bd = d;
     });
     return best;
   };
   /* 한 발. 돌려주는 값: "empty" 탄 없음 · 맞은 좀비 · null 빗나감 */
-  P.fire = function (heading, pitch) {
+  P.fire = function (heading, pitch, floor) {
     if (this.state !== "run") return null;
     if (this.ammo <= 0) return "empty";
     this.ammo -= 1;
-    var z = this.aim(heading, pitch), me = this.me;
+    var z = this.aim(heading, pitch, floor), me = this.me;
     if (!z) return null;
     var d = gap(z, me) || 1, push = this.S.touch * 0.5;
     z.stun = STUN; z.near = 0; z.rush = 0; z.x += (z.x - me.x) / d * push; z.y += (z.y - me.y) / d * push; this.got += 1;

@@ -14,13 +14,17 @@ function wearOf(q, p, g, rnd) {
   }
   return Who.clothes(px, w, h);
 }
+/* 실제 함수(Who.place·between)를 거친다. 서울 근처 좌표로 바꿔 넣고, 폰 나침반 오차만큼 돌려 센서 방향에 맞춘다 */
+const LAT = 37.5, LON = 127;
+const placeOf = (p) => Who.place(LAT + (p.y + p.gy) / 111320, LON + (p.x + p.gx) / (111320 * Math.cos(LAT * R)), p.acc);
+const toMe = (p, there) => { const b = Who.between(placeOf(p), there, LAT), a = Math.atan2(b.x, b.y) + p.bias * R, d = Math.hypot(b.x, b.y); return { x: d * Math.sin(a), y: d * Math.cos(a), s: b.s }; };
 function run(n, o, seed) {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.7;
   const ps = [];
   while (ps.length < n) { /* 반지름 3m 안에 아무렇게나, 서로 1.2m 넘게 */
-    const a = rnd() * 6.283, r = 3 * Math.sqrt(rnd()), p = { x: r * Math.cos(a), y: r * Math.sin(a) };
+    const a = rnd() * 6.283, r = (o.area || 3) * Math.sqrt(rnd()), p = { x: r * Math.cos(a), y: r * Math.sin(a) };
     if (ps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.2)) continue;
-    ps.push(Object.assign(p, { hx: p.x, hy: p.y, vx: 0, vy: 0, tall: 0.75 + rnd() * 0.35, bias: g() * o.compass, face: rnd() * 360, spin: rnd() < 0.5 ? -1 : 1, who: new Who(), cloth: o.clothes === "same" ? [[0.9, 0.8, 0.1], [0.1, 0.15, 0.4]] : [0, 1].map(() => PALETTE[Math.floor(rnd() * PALETTE.length)]), light: 0.75 + rnd() * 0.4, looks: {}, id: "p" + ps.length }));
+    ps.push(Object.assign(p, { hx: p.x, hy: p.y, vx: 0, vy: 0, tall: 0.75 + rnd() * 0.35, bias: g() * o.compass, gx: g() * (o.gps || 0), gy: g() * (o.gps || 0), face: rnd() * 360, spin: rnd() < 0.5 ? -1 : 1, acc: Math.round((o.gps || 0) * 1.5), who: new Who(), cloth: o.clothes === "same" ? [[0.9, 0.8, 0.1], [0.1, 0.15, 0.4]] : [0, 1].map(() => PALETTE[Math.floor(rnd() * PALETTE.length)]), light: 0.75 + rnd() * 0.4, looks: {}, id: "p" + ps.length }));
   }
   let good = 0, bad = 0, none = 0, found = null;
   const mail = [];
@@ -37,14 +41,16 @@ function run(n, o, seed) {
         if (d > o.roam) { p.x = p.hx + (p.x - p.hx) * o.roam / d; p.y = p.hy + (p.y - p.hy) * o.roam / d; }
       }
     });
-    while (mail.length && mail[0].at <= t) { const m = mail.shift(); ps.forEach((p) => { if (p.id !== m.id) p.looks[m.id] = { t: m.t, at: t }; }); }
+    /* GPS 오차: 폰마다 따로, 20초쯤에 걸쳐 천천히 흔들린다. o.gps는 한쪽 방향 오차(m) */
+    if (o.gps) ps.forEach((p) => { p.gx = p.gx * 0.987 + g() * o.gps * 0.16; p.gy = p.gy * 0.987 + g() * o.gps * 0.16; });
+    while (mail.length && mail[0].at <= t) { const m = mail.shift(); ps.forEach((p) => { if (p.id !== m.id) p.looks[m.id] = { t: m.t, at: t, g: m.g && toMe(p, m.g) }; }); }
     ps.forEach((p, i) => {
       let vis = ps.filter((q) => q !== p).map((q) => ({ q, b: Math.atan2(q.x - p.x, q.y - p.y) / R, d: Math.hypot(q.x - p.x, q.y - p.y) }));
       vis = vis.filter((v) => Math.abs(norm(v.b - p.face)) < 30 && !vis.some((z) => z.d < v.d && Math.abs(norm(z.b - v.b)) < 6) && rnd() > 0.06);
       const dets = vis.map((v) => ({ b: v.b + p.bias + g() * 1.2, h: Math.min(1, 2.2 * v.q.tall / v.d) * (1 + g() * 0.04), c: o.clothes === "none" ? null : wearOf(v.q, p, g, rnd) }));
       const tr = p.who.see(dets, t, p.face + p.bias, 31);
       if (p.who.fresh) p.who.solve(ps.filter((q) => q !== p).map((q) => q.id), p.looks, t);
-      if (step % 4 === i % 4) { mail.push({ at: t + 250 + Math.floor(rnd() * 2) * 250, id: p.id, t: p.who.report(t) }); mail.sort((a, b) => a.at - b.at); p.who.solve(ps.filter((q) => q !== p).map((q) => q.id), p.looks, t); }
+      if (step % 4 === i % 4) { mail.push({ at: t + 250 + Math.floor(rnd() * 2) * 250, id: p.id, t: p.who.report(t), g: o.gps && placeOf(p) }); mail.sort((a, b) => a.at - b.at); p.who.solve(ps.filter((q) => q !== p).map((q) => q.id), p.looks, t); }
       if (play) vis.forEach((v, j) => { const w = tr[j].who; if (!w) none++; else if (w === v.q.id) good++; else bad++; });
     });
     if (found === null && ps.every((p) => ps.every((q) => q === p || p.who.find(q.id)))) found = step / 4;

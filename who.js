@@ -80,7 +80,25 @@
     return this.tracks.filter(function (t) { return t.n >= 2; }).map(function (t) { return [Math.round(t.b), Math.round(t.h * 100) / 100, Math.round((at - t.at) / 100) / 10]; });
   };
 
-  /* 이름 붙이기. ids: 나 말고 사람들의 id. looks: {id: {t: report(), at: 받은 때}} */
+  /* 위치(GPS)를 남에게 알릴 모양으로 바꾼다: [동쪽, 북쪽, 오차] (미터).
+     실제 좌표는 보내지 않는다. 512로 나눈 나머지만 남겨, 가까이 있는 친구끼리는 서로 어느 쪽인지 알지만 어느 동네인지는 알 수 없다 */
+  var WRAP = 512, EARTH = 6378137;
+  Who.place = function (lat, lon, acc) {
+    var x = EARTH * lon * R, y = EARTH * Math.log(Math.tan(Math.PI / 4 + lat * R / 2));
+    return [Math.round((x % WRAP + WRAP) % WRAP * 10) / 10, Math.round((y % WRAP + WRAP) % WRAP * 10) / 10, Math.round(acc)];
+  };
+  /* 내 자리(a)에서 본 친구 자리(b): {x 동쪽, y 북쪽, s 오차} (미터). lat은 내 위도(지도 배율을 되돌릴 때만 쓰고 보내지 않는다) */
+  Who.between = function (a, b, lat) {
+    var k = Math.cos(lat * R), near = function (d) { return ((d + WRAP * 1.5) % WRAP - WRAP / 2) * k; };
+    return { x: near(b[0] - a[0]), y: near(b[1] - a[1]), s: Math.max(3, Math.sqrt(a[2] * a[2] + b[2] * b[2]) * 0.7) };
+  };
+  /* 카메라로 본 사람이 GPS가 알려 준 자리와 얼마나 어긋나나. GPS 오차가 둘 사이보다 크면 누구에게나 비슷한 값이라 영향이 없다 */
+  function farOff(t, g) {
+    var d = 2 / t.h, sn = Math.sin(t.b * R), cs = Math.cos(t.b * R), along = g.x * sn + g.y * cs - d, side = g.x * cs - g.y * sn;
+    return Math.min(4, along * along / (2 * (g.s * g.s + d * d * 0.12)) + side * side / (2 * (g.s * g.s + d * d * 0.07)));
+  }
+
+  /* 이름 붙이기. ids: 나 말고 사람들의 id. looks: {id: {t: report(), at: 받은 때, g: 내 센서 방향 기준 between()}} */
   Who.prototype.solve = function (ids, looks, at) {
     var ts = this.tracks.filter(function (t) { return t.n >= 2 && at - t.at < 12000; }).sort(function (a, b) { return b.at - a.at; }).slice(0, 5);
     if (!ts.length || !ids.length) return;
@@ -96,6 +114,12 @@
       return l.t.map(function (x) { return { b: x[0], h: x[1], w: 12 + 4 * (x[2] + (at - l.at) / 1000) }; }).filter(function (x) { return x.w < 75; });
     });
     var NONE = 4.5, table = ts.map(function () { return ids.map(function () { return Infinity; }).concat(Infinity); }), chosen = [], self = this;
+    /* GPS: 사람마다의 차이만 쓴다. GPS 오차의 1.5배보다 가까이 보이는 사람에게는 도움이 안 돼 쓰지 않는다 */
+    var gps = ts.map(function (t) {
+      var row = ids.map(function (id) { var l = looks[id]; return l && l.g && at - l.at < 6000 && 2 / t.h > l.g.s * 1.5 ? farOff(t, l.g) : null; });
+      var on = row.filter(function (v) { return v !== null; }), low = on.length ? Math.min.apply(null, on) : 0;
+      return row.map(function (v) { return v === null ? 0 : v - low; });
+    });
     /* p번 사람이 k번 자리에 있다고 치면, 그 폰이 본 방향들과 얼마나 어긋나나 */
     function misfit(p, k) {
       var mine = seen[p];
@@ -122,7 +146,7 @@
         chosen[i] = -1; go(i + 1, used); return;
       }
       var sum = 0;
-      for (var k = 0; k < ts.length; k++) sum += chosen[k] < 0 ? NONE : misfit(chosen[k], k) + colorCost(ts[k].c, self.wear[ids[chosen[k]]], 5);
+      for (var k = 0; k < ts.length; k++) sum += chosen[k] < 0 ? NONE : misfit(chosen[k], k) + colorCost(ts[k].c, self.wear[ids[chosen[k]]], 5) + gps[k][chosen[k]];
       for (k = 0; k < ts.length; k++) { var col = chosen[k] < 0 ? ids.length : chosen[k]; if (sum < table[k][col]) table[k][col] = sum; }
     })(0, 0);
     /* 한 번의 계산에 휘둘리지 않게 조금씩 섞고, 둘째와 차이가 날 때만 이름을 정한다 */

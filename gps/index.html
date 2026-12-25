@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:," />
+    <title>GPS 거리 재기</title>
+    <style>
+      :root { --bg: #e0f2fe; --card: #fff; --text: #0b1e33; --dim: #4b6a85; --line: #bae6fd; --blue: #0369a1; --green: #15803d; --red: #b91c1c; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0b1e33; --card: #122c47; --text: #f0f9ff; --dim: #93b8d4; --line: #1e4568; --blue: #0369a1; --green: #15803d; --red: #fca5a5; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+      main { max-width: 28rem; margin: 0 auto; padding: 1.25rem 1rem calc(env(safe-area-inset-bottom, 0px) + 3rem); }
+      h1 { font-size: 1.6rem; margin: 0; } h2 { font-size: 1.1rem; margin: 0; }
+      p { margin: 0.4rem 0 0; } .dim { color: var(--dim); font-size: 0.9rem; }
+      .card { margin-top: 1rem; border-radius: 1.25rem; background: var(--card); padding: 1.1rem; }
+      button, input { font: inherit; color: inherit; border: 0; }
+      button { min-height: 3.25rem; border-radius: 1rem; font-weight: 700; cursor: pointer; background: var(--line); touch-action: manipulation; }
+      button.main { width: 100%; margin-top: 0.75rem; background: var(--green); color: #fff; font-size: 1.2rem; }
+      button.blue { background: var(--blue); color: #fff; } button:disabled { opacity: 0.45; cursor: default; }
+      .row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+      .row input { flex: 1; min-width: 0; border-radius: 1rem; border: 2px solid var(--line); background: var(--bg); text-align: center; font-size: 1.5rem; letter-spacing: 0.2em; }
+      .row input::placeholder { font-size: 1rem; letter-spacing: 0; } .row button { padding: 0 1.25rem; }
+      .code { font-size: 3.4rem; font-weight: 800; letter-spacing: 0.2em; text-indent: 0.2em; text-align: center; line-height: 1.2; }
+      .far { text-align: center; font-size: 5rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; } .far small { font-size: 1.6rem; }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; text-align: center; } .pair div { border-radius: 0.9rem; background: var(--bg); padding: 0.5rem; } .pair b { display: block; font-size: 1.25rem; }
+      .picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
+      .bar { height: 0.6rem; margin-top: 0.75rem; border-radius: 9px; background: var(--line); overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--green); }
+      table { width: 100%; margin-top: 0.75rem; border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; } th, td { padding: 0.45rem 0.2rem; text-align: right; border-top: 1px solid var(--line); } th:first-child, td:first-child { text-align: left; } th { font-size: 0.8rem; color: var(--dim); border-top: 0; }
+      .err { color: var(--red); font-weight: 700; white-space: pre-line; } [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>📏 GPS 거리 재기</h1>
+      <p class="dim">폰 두 대로, 트인 곳에서 어른이 재 주세요.</p>
+      <p class="err" id="err" role="alert" hidden></p>
+
+      <div id="home">
+        <section class="card"><h2>① 첫째 폰</h2><button class="main" id="make">숫자 만들기</button></section>
+        <section class="card"><h2><label for="code">② 둘째 폰</label></h2>
+          <div class="row"><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="숫자 4개" /><button class="blue" id="join">잇기</button></div></section>
+        <p class="dim">창이 뜨면 「허용」을 눌러요. 실제 위치는 보내지 않고, 둘 사이를 재는 값만 주고받아요.</p>
+      </div>
+
+      <section class="card" id="wait" hidden><h2>둘째 폰에 이 숫자를 넣어요</h2><p class="code" id="my-code"></p><p class="dim" id="wait-note" role="status"></p></section>
+
+      <div id="work" hidden>
+        <section class="card">
+          <p class="far"><span id="far">…</span> <small>m</small></p>
+          <p class="dim" style="text-align: center" id="live" role="status"></p>
+          <div class="pair"><div>내 폰 오차<b id="acc-me">…</b></div><div>상대 폰 오차<b id="acc-you">…</b></div></div>
+        </section>
+        <section class="card">
+          <h2>실제 거리만큼 떨어져 서서 눌러요</h2>
+          <p class="dim">줄자가 없으면 어른 큰 걸음 하나가 약 70cm예요. 5m는 7걸음, 10m는 14걸음, 20m는 28걸음이에요.</p>
+          <div class="picks" id="picks"><button data-m="0">바로 옆</button><button data-m="5">5m</button><button data-m="10">10m</button><button data-m="20">20m</button></div>
+          <div class="bar" id="bar" hidden><i></i></div>
+          <p id="busy" role="status" hidden></p>
+        </section>
+      </div>
+
+      <section class="card" id="result" hidden>
+        <h2>결과</h2>
+        <table><thead><tr><th>실제</th><th>평균</th><th>가장 작게~크게</th><th>틀린 만큼</th></tr></thead><tbody id="rows"></tbody></table>
+        <button class="main" id="copy">결과 복사하기</button>
+        <button id="wipe" style="width: 100%; margin-top: 0.5rem">결과 지우기</button>
+      </section>
+    </main>
+    <script src="place.js"></script>
+    <script src="link.js"></script>
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var SECONDS = 20, FRESH = 6000, SAVE = "gps-results";
+      var link = null, watch = null, me = null, you = null, partner = null, recent = [], run = null, rows = [], hiddenAt = 0, awake = null, startedAt = 0;
+      /* 저장하는 것은 거리 결과뿐이다. 위치는 저장하지 않는다 */
+      try { rows = JSON.parse(localStorage.getItem(SAVE) || "[]"); if (!Array.isArray(rows)) rows = []; } catch (e) { rows = []; }
+      function keep() { try { localStorage.setItem(SAVE, JSON.stringify(rows.slice(-40))); } catch (e) {} }
+
+      function fail(text) { $("err").textContent = text || ""; $("err").hidden = !text; }
+      function begin(code, first) {
+        fail("");
+        if (!navigator.geolocation) { fail("이 브라우저는 위치를 못 써요\n사파리나 크롬으로 열어요"); return; }
+        $("home").hidden = true; $("wait").hidden = false; $("my-code").textContent = code;
+        $("wait").querySelector("h2").textContent = first ? "둘째 폰에 이 숫자를 넣어요" : "첫째 폰을 찾고 있어요";
+        startedAt = Date.now();
+        link = new Link("noliteo-gps/v1/" + code, heard);
+        watch = navigator.geolocation.watchPosition(moved, noPlace, { enableHighAccuracy: true, maximumAge: 1000 });
+        setInterval(tick, 1000);
+        stayOn();
+      }
+      function moved(p) {
+        fail("");
+        me = { v: Place.hide(p.coords.latitude, p.coords.longitude, p.coords.accuracy), lat: p.coords.latitude, at: Date.now() };
+        if (p.coords.accuracy > 100) fail("위치가 너무 흐려요\n설정에서 「정확한 위치」를 켜요");
+      }
+      function noPlace(e) {
+        if (e.code === 1) fail("위치가 꺼져 있어요\n① 설정에서 위치를 「허용」으로 바꿔요\n② 이 화면을 새로 열어요");
+        else if (!me) fail("아직 위치를 못 찾았어요\n하늘이 보이는 곳으로 나가요");
+      }
+      function heard(m) {
+        if (m.type !== "p" || !Place.ok(m.v)) return;
+        if (partner && partner !== m.from && you && Date.now() - you.at < 15000) return; /* 먼저 이어진 폰만 받는다 */
+        partner = m.from;
+        you = { v: m.v, at: Date.now() - Math.min(60000, Math.max(0, Number(m.age) || 0)) };
+      }
+      function gap() {
+        var now = Date.now();
+        return me && you && now - me.at < FRESH && now - you.at < FRESH ? Place.between(me.v, you.v, me.lat).m : null;
+      }
+      function tick() {
+        var now = Date.now();
+        /* 가만히 서 있으면 새 위치가 안 올 수 있다. 켜져 있는 동안은 마지막 값을 지금 것으로 본다 */
+        if (me && !document.hidden && now - me.at < 30000) me.at = Math.max(me.at, now - 1500);
+        if (me) link.send({ type: "p", v: me.v, age: now - me.at });
+        if (!you) {
+          $("wait-note").textContent = !link.connected() ? "연결하고 있어요…" : !me ? "내 위치를 찾고 있어요…" : now - startedAt > 25000 ? "아직 안 이어졌어요. 숫자가 같은지 봐요." : "기다리고 있어요…";
+          return;
+        }
+        $("wait").hidden = true; $("work").hidden = false;
+        var d = gap();
+        if (d !== null) { recent.push(d); if (recent.length > 5) recent.shift(); }
+        $("far").textContent = d === null ? "–" : Math.round(recent.reduce(function (a, b) { return a + b; }, 0) / recent.length);
+        $("live").textContent = d !== null ? "GPS로 잰 거리" : !me ? "내 위치를 찾고 있어요" : "상대 폰 신호가 끊겼어요. 화면이 켜져 있는지 봐요.";
+        $("acc-me").textContent = me ? "±" + me.v[2] + "m" : "…";
+        $("acc-you").textContent = "±" + you.v[2] + "m";
+        if (run) step(d);
+        Array.prototype.forEach.call($("picks").children, function (b) { b.disabled = !!run || d === null; });
+      }
+      function step(d) {
+        run.left -= 1;
+        if (d === null) run.lost += 1; else { run.all.push(d); run.acc.push(me.v[2], you.v[2]); }
+        $("bar").firstElementChild.style.width = (1 - run.left / SECONDS) * 100 + "%";
+        $("busy").textContent = "가만히 서 있어요. " + Math.max(0, run.left) + "초";
+        if (run.left > 0) return;
+        var a = run.all, sum = a.reduce(function (x, y) { return x + y; }, 0);
+        $("bar").hidden = true; $("busy").hidden = a.length > 0;
+        if (!a.length) $("busy").textContent = "못 쟀어요. 두 폰 화면을 켜고 다시 눌러요.";
+        else { rows.push({ real: run.real, avg: sum / a.length, min: Math.min.apply(null, a), max: Math.max.apply(null, a), acc: Math.max.apply(null, run.acc), lost: run.lost }); keep(); }
+        run = null;
+        if (navigator.vibrate) navigator.vibrate(200);
+        drawRows();
+      }
+      function name(m) { return m ? m + "m" : "바로 옆"; }
+      function drawRows() {
+        $("result").hidden = !rows.length;
+        $("rows").innerHTML = rows.map(function (r) {
+          return "<tr><td>" + name(+r.real) + "</td><td>" + (+r.avg).toFixed(1) + "m</td><td>" + (+r.min).toFixed(1) + "~" + (+r.max).toFixed(1) + "</td><td><b>" + Math.abs(r.avg - r.real).toFixed(1) + "m</b></td></tr>";
+        }).join("");
+      }
+      function report() {
+        return "GPS 거리 재기 결과\n" + rows.map(function (r) {
+          return "실제 " + name(+r.real) + ": 평균 " + (+r.avg).toFixed(1) + "m (" + (+r.min).toFixed(1) + "~" + (+r.max).toFixed(1) + "), 폰이 말한 오차 ±" + r.acc + "m" + (r.lost ? ", 끊김 " + r.lost + "초" : "");
+        }).join("\n") + "\n" + (/iPhone|iPad/.test(navigator.userAgent) ? "아이폰" : /Android/.test(navigator.userAgent) ? "안드로이드" : "컴퓨터") + "에서 잼";
+      }
+      function stayOn() {
+        if (!navigator.wakeLock || awake || document.hidden) return;
+        navigator.wakeLock.request("screen").then(function (l) { awake = l; l.addEventListener("release", function () { awake = null; }); }).catch(function () {});
+      }
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) { hiddenAt = Date.now(); return; }
+        if (!link) return;
+        stayOn();
+        if (hiddenAt && Date.now() - hiddenAt > 3000) link.kick();
+      });
+      $("make").onclick = function () { begin(String(Math.floor(1000 + Math.random() * 9000)), true); };
+      $("join").onclick = function () {
+        var c = $("code").value.replace(/\D/g, "");
+        if (c.length !== 4) { fail("숫자 4개를 넣어요"); return; }
+        begin(c, false);
+      };
+      $("picks").onclick = function (e) {
+        var b = e.target.closest("button");
+        if (!b || run || b.disabled) return;
+        run = { real: +b.dataset.m, left: SECONDS, all: [], acc: [], lost: 0 };
+        $("bar").hidden = $("busy").hidden = false;
+        $("bar").firstElementChild.style.width = "0";
+        $("busy").textContent = "가만히 서 있어요. " + SECONDS + "초";
+        Array.prototype.forEach.call($("picks").children, function (x) { x.disabled = true; });
+      };
+      $("copy").onclick = function () {
+        var done = function (t) { $("copy").textContent = t; setTimeout(function () { $("copy").textContent = "결과 복사하기"; }, 2000); };
+        if (!navigator.clipboard) { window.prompt("길게 눌러 복사해요", report()); return; }
+        navigator.clipboard.writeText(report()).then(function () { done("복사했어요!"); }, function () { window.prompt("길게 눌러 복사해요", report()); });
+      };
+      $("wipe").onclick = function () { rows = []; keep(); drawRows(); };
+      drawRows();
+    </script>
+  </body>
+</html>

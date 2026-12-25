@@ -957,6 +957,7 @@
         shownLink: "",
         /* 플레이 화면 로컬 상태 */
         offsetRight: 0,
+        drift: 0,                /* 1대1: 상대가 보일 때마다 배운 방향 어긋남(도) */
         pitch: 0,                /* 카메라가 위(+)·아래(-)를 본 각도 */
         wall: {},                /* 내 화면에서 봇이 벽에 가린 정도 {botId: {at, vis, hidden, left, right}} */
         coverKey: "",
@@ -1074,15 +1075,16 @@
         if (shotKey && G.processedShots[shotKey]) return null;
         var now = Date.now();
         /* 통신이 몰려 두 발이 붙어서 올 수 있어 실제 간격보다 넉넉히 받아 준다 */
+        if (shotKey) G.processedShots[shotKey] = 1; /* 간격 때문에 버린 사격도 다시 보낸 것으로 뒤늦게 맞지 않게 */
         if (now - (G.lastShotAt[shooterId] || 0) < (WEAPONS[weapon] || WEAPONS.rifle).gap * 0.55) return null;
         G.lastShotAt[shooterId] = now;
-        if (shotKey) G.processedShots[shotKey] = 1;
         var v = view && typeof view === "object" && view.ar === true ? view : null;
         var blocked = v && Array.isArray(v.blocked) ? v.blocked : [];
         var duel = G.room.mode === "duel";
         var best = null, bestRank = Infinity, reason = null;
         G.players.forEach(function (p) {
           if (p.hp <= 0 || !isEnemy(shooter, p)) return;
+          if (p.ready === false) return;
           var diff = Math.abs(normDeg(aimDeg - bearingDeg(shooter, p)));
           var tol = duel ? 18 : 14;
           if (v && p.isBot) {
@@ -1116,6 +1118,7 @@
         players.forEach(function (p, i) {
           p.angleDeg = Math.round((i * 360) / players.length);
           p.hp = 100;
+          if (!p.isBot) p.ready = false; /* 폰이 정면을 맞췄다고 알려 올 때까지 */
           G.lastShotAt[p.id] = 0;
           G.botLastShot[p.id] = now;
         });
@@ -1150,9 +1153,12 @@
           if (!G.room || G.room.status !== "playing") return;
           if (now - (G.botLastShot[bot.id] || 0) < 2600 + (bot.slot % 5) * 500) return;
           G.botLastShot[bot.id] = now;
-          var targets = G.players.filter(function (p) {
-            return p.hp > 0 && isEnemy(bot, p) && (!humanAlive || !p.isBot);
-          });
+          var targets = G.players.filter(function (p) { return p.hp > 0 && isEnemy(bot, p) && p.ready !== false; });
+          var people = targets.filter(function (p) { return !p.isBot; });
+          /* 팀전에서 사람과 같은 편인 봇은 상대 팀에 사람이 없으면 상대 봇을 쏜다 */
+          var friendly = G.room.mode === "team" && G.players.some(function (p) { return !p.isBot && p.team === bot.team; }) &&
+            !G.players.some(function (p) { return !p.isBot && isEnemy(bot, p); });
+          if (humanAlive && !friendly) targets = people;
           if (!targets.length) return;
           var target = targets[Math.floor(Math.random() * targets.length)];
           if (isCovered(target.id, bot.id)) hostAddEvent("🧱 " + bot.name + "의 사격이 벽에 막혔어요", bot.id, "block", null, { targetId: target.id });
@@ -1187,16 +1193,22 @@
         while (used[slot]) slot++;
         var team = "none";
         /* 팀전은 팀 없이 들어와 대기실에서 고른다 */
+        var name = String(p.name).slice(0, 12), base = name.slice(0, 10), n = 2;
+        while (G.players.some(function (x) { return x.name === name; })) name = base + " " + n++;
         G.players.push({
-          id: p.id, name: String(p.name).slice(0, 12), team: team, slot: slot,
+          id: p.id, name: name, team: team, slot: slot,
           angleDeg: 0, hp: 100, isBot: false, isHost: false, connected: true, lastSeen: Date.now()
         });
-        hostAddEvent(String(p.name).slice(0, 12) + "님이 참가했어요", p.id, "info");
+        hostAddEvent(name + "님이 참가했어요", p.id, "info");
         hostBroadcast(false);
         onStateChanged();
       }
       function hostHandleMessage(msg) {
         if (msg.type !== "state") G.lastGuestMsgAt = Date.now();
+        /* 사격처럼 핑이 아닌 말도 살아 있다는 뜻이다 */
+        if (msg.type === "shoot" || msg.type === "cover") G.players.forEach(function (p) {
+          if (p.id === msg.playerId) { p.lastSeen = Date.now(); if (msg.type === "shoot") p.ready = true; }
+        });
         if (msg.type === "join") { hostHandleJoin(msg); return; }
         if (msg.type === "add-bot") { hostAddBot(msg.team); return; }
         if (msg.type === "set-team") { hostSetTeam(msg.playerId, msg.team); return; }
@@ -1211,11 +1223,15 @@
         }
         if (msg.type === "ping") {
           G.players.forEach(function (p) {
-            if (p.id === msg.playerId) { p.lastSeen = Date.now(); p.connected = true; }
+            if (p.id === msg.playerId) {
+              p.lastSeen = Date.now(); p.connected = true;
+              if (msg.ready === true && p.ready === false) { p.ready = true; hostBroadcast(false); }
+              else if (msg.ready === undefined) p.ready = true; /* 예전 판으로 들어온 폰 */
+            }
           });
           return;
         }
-        if (msg.type === "leave") {
+        if (msg.type === "leave" && G.players.some(function (p) { return p.id === msg.playerId; })) {
           var before = G.players.length;
           var leaver = null;
           G.players = G.players.filter(function (p) {
@@ -1253,6 +1269,8 @@
              (아무 방장의 상태나 먼저 붙잡으면, 같은 코드의 다른 방에 묶여 진짜 방장 답을 버리게 된다) */
           if (G.joining && !(msg.players || []).some(function (p) { return p.id === G.myId; })) return;
           if (G.room && G.room.hostId && msg.room.hostId !== G.room.hostId) return; /* 먼저 붙은 방장만 따른다 */
+          if (G.room && msg.ts < G.stateTs) return; /* 통로가 셋이라 옛 상태가 뒤늦게 올 수 있다. 체력이 되돌아가지 않게 버린다 */
+          G.stateTs = msg.ts;
           var first = !G.room;
           G.room = msg.room;
           G.players = msg.players || [];
@@ -1336,6 +1354,11 @@
           if (navigator.vibrate) navigator.vibrate(200);
         }
         if (m) G.prevHp = m.hp;
+        /* 판이 끝났거나 내가 탈락했으면 답을 기다리던 사격은 접는다 */
+        if (!m || m.hp <= 0 || (G.room && G.room.status !== "playing")) {
+          Object.keys(G.pendingShots).forEach(function (k) { clearTimeout(G.pendingShots[k].timer); });
+          G.pendingShots = {};
+        }
         /* 상태 전이 */
         if (G.room && G.prevStatus !== null && G.prevStatus !== G.room.status) {
           if (G.prevStatus === "playing" && G.room.status === "finished" && m) {
@@ -1345,9 +1368,13 @@
             if (iWon) Sound.win();
             else if (G.room.winner && G.room.winner !== "무승부") Sound.lose();
           }
-          if (G.prevStatus === "finished" && G.room.status === "playing") {
+          if (G.room.status === "playing") {
             G.message = "";
-            startCountdown();
+            G.drift = 0;
+            /* 대기실에 다녀왔으면 자리가 바뀌었을 수 있어 정면을 다시 맞춘다 */
+            if (G.prevStatus === "lobby" && G.arStage === "playing") G.arStage = "calibrate";
+            if (G.prevStatus === "finished") startCountdown(); else refillAmmo();
+            tellReady();
           }
         }
         if (G.room) G.prevStatus = G.room.status;
@@ -1379,6 +1406,7 @@
       /* ---------- 방 만들고 참가하기 ---------- */
       function resetLocalPlay() {
         G.offsetRight = 0;
+        G.drift = 0;
         G.message = "";
         G.cooldown = false;
         refillAmmo();
@@ -1515,6 +1543,16 @@
         if (G.joining) return G.joinFailed ? "fail" : "wait";
         return now - (G.hostLastSeen || 0) < LINK_FRESH_MS ? "ok" : "lost";
       }
+      function sendPing(mqttOnly) {
+        if (G.bus && !G.joining && !G.isHost) G.bus.send({ type: "ping", playerId: G.myId, ready: aimReady() }, { mqttOnly: mqttOnly });
+      }
+      /* 내 폰이 쏠 준비(정면 맞추기)를 마치면 바로 알린다. 그 전에는 맞지 않는다 */
+      function tellReady() {
+        if (!aimReady()) return;
+        if (!G.isHost) { sendPing(false); return; }
+        var m = me();
+        if (m && m.ready === false) { m.ready = true; hostBroadcast(false); }
+      }
       function startRoomTimers() {
         clearTimers();
         var tickAt = Date.now();
@@ -1546,8 +1584,11 @@
             if (changed) { hostBroadcast(false); renderRoom(); }
           });
         } else {
+          var pings = 0;
           every(4000, function () {
-            if (G.bus && !G.joining) G.bus.send({ type: "ping", playerId: G.myId }, { mqttOnly: true });
+            if (!G.bus || G.joining) return;
+            pings += 1; /* MQTT가 막힌 곳에서는 16초에 한 번 ntfy로도 보낸다(ntfy는 하루 횟수 제한이 있다) */
+            sendPing(G.bus.mqttConnected() || pings % 4 !== 0);
           });
         }
         /* 연결 상태가 바뀌면 표시를 고친다(대기실은 안내 문구도 있어서 다시 그린다) */
@@ -1569,7 +1610,7 @@
         clearTimers();
         if (G.bus) {
           if (G.isHost) G.bus.send({ type: "room-closed", hostId: G.myId });
-          else if (!G.joining) G.bus.send({ type: "leave", playerId: G.myId });
+          else G.bus.send({ type: "leave", playerId: G.myId });
           var bus = G.bus;
           setTimeout(function () { bus.close(); }, 350);
           G.bus = null;
@@ -1682,7 +1723,7 @@
       function aimDeg() {
         var m = me();
         if (!m) return 0;
-        return m.angleDeg + 180 - G.offsetRight;
+        return m.angleDeg + 180 - G.offsetRight + G.drift;
       }
       function enemies() {
         var m = me();
@@ -1976,7 +2017,7 @@
           busy = true; sentAt = Date.now();
           createImageBitmap(camVideo).then(function (bmp) {
             frameId += 1;
-            sent = { id: frameId, at: Date.now(), aim: aimDeg(), pitch: G.pitch };
+            sent = { id: frameId, at: Date.now(), aim: aimDeg(), off: G.offsetRight, pitch: G.pitch };
             var w = wants();
             worker.postMessage({ type: "frame", id: frameId, bitmap: bmp, turn: camTurn(), depth: w.depth && has.depth, person: w.person && has.person }, [bmp]);
           }).catch(function () { busy = false; schedule(400); });
@@ -1993,8 +2034,9 @@
           if (m.type === "result") {
             busy = false;
             if (sent && m.id === sent.id) {
-              last = { at: sent.at, aim: sent.aim, pitch: sent.pitch, depth: m.depth, persons: m.persons, ms: m.ms };
+              last = { at: sent.at, aim: sent.aim, off: sent.off, pitch: sent.pitch, depth: m.depth, persons: m.persons, ms: m.ms };
               if (m.depth) checkWalls(last);
+              learnDrift(last);
               updateStageHud();
             }
             schedule(Math.max(180, Math.min(600, m.ms)));
@@ -2069,11 +2111,29 @@
         G.coverKey = key; G.coverSentAt = now;
         if (G.bus) G.bus.send({ type: "cover", playerId: G.myId, bots: bots }, { mqttOnly: true });
       }
+      /* 분석한 화면을 찍은 뒤 몸을 돌린 만큼, 그 화면 속 자리가 가로로 옮겨 간 비율 */
+      function turnedSince(r) {
+        var g = viewGeom();
+        return g ? tanD(Math.max(-60, Math.min(60, normDeg(r.off - G.offsetRight)))) / g.tx / 2 : 0;
+      }
+      /* 1대1에서는 상대가 한 명이라, 카메라에 한 사람만 보이면 그게 상대다. 보이는 자리에 맞춰 어긋난 방향을 바로잡는다.
+         서로 걸어 다녀도 한 번 비출 때마다 다시 맞는다 */
+      function learnDrift(r) {
+        var g = viewGeom(), m = me();
+        if (!g || !m || !G.room || G.room.mode !== "duel" || !r.persons || r.persons.length !== 1) return;
+        var foe = enemies()[0];
+        if (!foe || foe.isBot) return;
+        var b = r.persons[0], seenAt = deg(Math.atan(((b[0] + b[2]) / 2 - 0.5) * 2 * g.tx));
+        var off = normDeg(seenAt - normDeg(r.aim - bearingDeg(m, foe)));
+        G.drift = normDeg(G.drift + off * 0.6);
+      }
       /* 조준점에 사람이 있나. 모르면 null */
       function seePerson() {
         var r = Vision.persons();
         if (!r) return null;
-        return r.persons.some(function (b) {
+        var slide = turnedSince(r);
+        return r.persons.some(function (raw) {
+          var b = [raw[0] + slide, raw[1], raw[2] + slide, raw[3]];
           var mx = Math.max(0.03, (b[2] - b[0]) * 0.35), my = Math.max(0.05, (b[3] - b[1]) * 0.25);
           return 0.5 >= b[0] - mx && 0.5 <= b[2] + mx && 0.5 >= b[1] - my && 0.5 <= b[3] + my;
         });
@@ -2124,9 +2184,11 @@
         }
         calibRef = headingRef;
         G.offsetRight = 0;
+        G.drift = 0;
         G.message = "정면 맞추기 완료! 이제 몸을 돌려 조준해요";
         Sound.beep(true);
         G.arStage = "playing";
+        tellReady();
         renderRoom();
       }
 
@@ -2322,7 +2384,7 @@
         var duel = G.room.mode === "duel";
         var seats = players.map(function (p, i) {
           var angle = ((i * 360) / n - 90) * (Math.PI / 180);
-          var x = 50 + 42 * Math.cos(angle);
+          var x = 50 - 42 * Math.cos(angle); /* 위에서 본 그림. 조준 계산의 좌우와 맞게 시계 반대 방향으로 앉힌다 */
           var y = 50 + 42 * Math.sin(angle);
           return '<div class="seat" style="left:' + x + "%;top:" + y + '%">' +
             avatarHtml(p, p.id === G.myId ? "me" : "") +
@@ -2420,6 +2482,8 @@
           html += "</div>";
         }
         html += eventsHtml();
+        if (html === G.lobbyShown && $(".room-head")) return;
+        G.lobbyShown = html;
         app.innerHTML = html;
         bindRoomActions();
         afterStageRender();
@@ -2610,7 +2674,7 @@
         /* 카메라를 켜면 실제 화각대로 그려서 표시가 진짜 그 자리에 붙어 있게 한다. 시험 화면은 넓게(58도) 보여 준다 */
         var half = g ? g.halfX : 58;
         var seen = g ? Vision.persons() : null, used = {};
-        var slide = seen ? tanD(Math.max(-60, Math.min(60, normDeg(aim - seen.aim)))) / g.tx / 2 : 0;
+        var slide = seen ? turnedSince(seen) : 0;
         var pickBox = function (p, rel) {
           var best = -1, score = Infinity;
           seen.persons.forEach(function (b, i) {
@@ -2628,7 +2692,7 @@
           var box = seen && !p.isBot ? pickBox(p, relRight) : null;
           if (box) {
             var pct = function (u, f) { return 50 + (u - 0.5) / f * 100; };
-            var hit = seePerson() === true && 0.5 >= box[0] - 0.05 && 0.5 <= box[2] + 0.05;
+            var hit = seePerson() === true && 0.5 >= box[0] + slide - 0.05 && 0.5 <= box[2] + slide + 0.05;
             if (hit) anyInSight = true;
             var x0 = pct(box[0] + slide, g.fx), y0 = pct(box[1], g.fy);
             return '<div class="person-box' + (hit ? " in-sight" : "") + '" style="left:' + x0 + "%;top:" + y0 + "%;width:" +
@@ -2657,6 +2721,15 @@
         markers.innerHTML = html;
         var cross = $("#crosshair");
         if (cross) cross.classList.toggle("locked", anyInSight && G.room.status !== "finished");
+        if (G.message !== G.toastShown) {
+          G.toastShown = G.message;
+          clearTimeout(G.toastTimer);
+          if (G.message) G.toastTimer = setTimeout(function () {
+            G.message = "";
+            var t = $("#toast");
+            if (t) { t.textContent = ""; t.classList.add("hidden"); }
+          }, 3500);
+        }
         var toast = $("#toast");
         if (toast) {
           toast.textContent = G.message;
@@ -2823,6 +2896,7 @@
           stopCompass();
           G.arStage = "sim";
           G.message = "";
+          tellReady();
           renderRoom();
           return;
         }

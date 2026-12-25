@@ -820,6 +820,8 @@
         this.seen = {};
         this.seenCount = 0;
         this.seq = 0;
+        /* 화면을 새로 열면 번호가 1부터 다시 시작한다. 열 때마다 다른 꼬리표를 붙여야 상대 폰이 '이미 받은 것'으로 버리지 않는다 */
+        this.run = randId();
         this.myId = null;
         this.lastEchoAt = 0;
         var self = this;
@@ -859,7 +861,7 @@
       Bus.prototype.send = function (msg, opts) {
         opts = opts || {};
         this.seq += 1;
-        msg.id = this.myId + ":" + this.seq;
+        msg.id = this.myId + ":" + this.run + ":" + this.seq;
         msg.from = this.myId;
         var payload = JSON.stringify(msg);
         var self = this;
